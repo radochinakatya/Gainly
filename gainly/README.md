@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/images/screens/workout.png" alt="Gainly — питание, привычки и силовые тренировки" width="100%">
+</p>
+
 <h1 align="center">Gainly</h1>
 
 <p align="center">
