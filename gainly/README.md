@@ -1,56 +1,163 @@
-# Welcome to your Expo app 👋
+<h1 align="center">Gainly</h1>
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+<p align="center">
+  <b>Питание, привычки и силовые тренировки в одном спокойном приложении.</b><br>
+  Считает КБЖУ, помнит рабочие веса и собирает план тренировок с помощью ИИ.
+</p>
 
-## Get started
+<p align="center">
+  <img src="https://img.shields.io/badge/React_Native-20232A?style=for-the-badge&logo=react&logoColor=61DAFB" alt="React Native">
+  <img src="https://img.shields.io/badge/Expo-000020?style=for-the-badge&logo=expo&logoColor=white" alt="Expo">
+  <img src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript">
+  <img src="https://img.shields.io/badge/SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white" alt="SQLite">
+  <img src="https://img.shields.io/badge/Android-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android">
+</p>
 
-1. Install dependencies
+<p align="center">
+  <img src="https://img.shields.io/badge/статус-в_разработке-FF8FC0?style=flat-square" alt="Статус: в разработке">
+  <img src="https://img.shields.io/badge/MVP-январь_2027-FFD54F?style=flat-square" alt="MVP: январь 2027">
+</p>
 
-   ```bash
-   npm install
-   ```
+---
 
-2. Start the app
+## Зачем это приложение
 
-   ```bash
-   npx expo start
-   ```
+Большинство фитнес-трекеров либо перегружены функциями, либо умеют что-то одно: только еду, только зал или только привычки. **Gainly** собирает всё важное на одном экране и каждый раз отвечает на вопрос «что делать дальше»: сколько осталось калорий, чего не хватает по белку, какой вес поставить в следующем подходе.
 
-In the output, you'll find options to open the app in a
+- 🔒 **Данные остаются на телефоне.** Без регистрации и облака, работает офлайн.
+- 🧠 **План тренировок от ИИ.** Qwen подбирает программу под цель, расписание и твои реальные рабочие веса.
+- 🌿 **Без давления.** Никаких красных тревог при переборе, только подсказки.
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+## Скриншоты
 
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+<table>
+  <tr>
+    <td align="center"><img src="docs/images/screens/today.png" width="200" alt="Мой день"><br><sub><b>Мой день</b><br>калории, БЖУ, вода, шаги</sub></td>
+    <td align="center"><img src="docs/images/screens/food.png" width="200" alt="Дневник питания"><br><sub><b>Дневник питания</b><br>приёмы пищи и подсказки</sub></td>
+    <td align="center"><img src="docs/images/screens/food-search.png" width="200" alt="Поиск продуктов"><br><sub><b>Поиск продуктов</b><br>свои, недавние, Open Food Facts</sub></td>
+    <td align="center"><img src="docs/images/screens/habits.png" width="200" alt="Привычки"><br><sub><b>Привычки</b><br>серии и тепловая карта</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/screens/workout.png" width="200" alt="Тренировка"><br><sub><b>Тренировка</b><br>подходы и таймер отдыха</sub></td>
+    <td align="center"><img src="docs/images/screens/workout-done.png" width="200" alt="Итог тренировки"><br><sub><b>Итог тренировки</b><br>рекорды и тоннаж</sub></td>
+    <td align="center"><img src="docs/images/screens/progress.png" width="200" alt="Прогресс"><br><sub><b>Прогресс</b><br>неделя, замеры, достижения</sub></td>
+    <td align="center"><img src="docs/images/screens/onboarding-norm.png" width="200" alt="Расчёт нормы"><br><sub><b>Расчёт нормы</b><br>КБЖУ под цель</sub></td>
+  </tr>
+</table>
 
-## Get a fresh project
+> Пока это макеты из дизайн-проекта. По мере готовности экранов скриншоты заменятся на снимки работающего приложения.
 
-When you're ready, run:
+## Возможности
 
-```bash
-npm run reset-project
+<details open>
+<summary><b>🍳 Питание</b></summary>
+
+- Дневник по приёмам пищи с кольцом калорий и БЖУ
+- Поиск: сначала свои и недавние продукты, затем база Open Food Facts
+- Порции в граммах: быстрые кнопки 50/100/150/200 г и шаг ±5 г
+- Свои продукты с проверкой калорийности и рецепты с расчётом на 100 г готового блюда
+- «Ужин как вчера» в одно касание
+- Подсказки, чем добрать белок до нормы
+</details>
+
+<details open>
+<summary><b>💧 Сегодня и привычки</b></summary>
+
+- Главный экран: остаток калорий, вода, шаги, вес и тренировка дня
+- Привычки по расписанию, серии и тепловая карта за 12 недель
+- Вечернее напоминание, если день не закрыт
+</details>
+
+<details open>
+<summary><b>🏋️ Тренировки</b></summary>
+
+- Активная тренировка: подходы предзаполнены прошлым результатом, автосохранение после каждого подхода
+- Таймер отдыха, который не сбивается при сворачивании, с уведомлением и вибрацией
+- Автоматическая прогрессия: +2,5 кг на штанге или +1 кг на гантелях, разгрузочные недели
+- История каждого упражнения и расчётный максимум на 1 повторение
+- **План от ИИ (Qwen):** анкета → программа → «Принять», «Пересобрать» или «Изменить вручную»
+</details>
+
+<details open>
+<summary><b>📈 Прогресс и данные</b></summary>
+
+- Тренд веса по скользящему среднему за 7 дней, чтобы скачки воды не пугали
+- Замеры тела и достижения
+- Экспорт и импорт всех данных в JSON
+</details>
+
+## Стек
+
+| Задача | Технологии |
+| --- | --- |
+| Основа | React Native, Expo, TypeScript (strict) |
+| Навигация | Expo Router |
+| Данные | expo-sqlite, Drizzle ORM |
+| Состояние | Zustand, TanStack Query |
+| Формы и валидация | React Hook Form, Zod |
+| Графика и анимации | react-native-svg, Reanimated, Gesture Handler, Bottom Sheet |
+| Возможности устройства | expo-notifications, expo-haptics, expo-keep-awake, expo-secure-store |
+| ИИ | Qwen через OpenAI-совместимый API Alibaba Cloud Model Studio |
+| Качество | ESLint, Prettier, Jest, Testing Library, Maestro, GitHub Actions |
+| Сборка | EAS Build |
+
+## Архитектура
+
+Код разделён по фичам. Экраны в `app` только собирают готовые части, вся логика живёт в `features`, общее лежит в `shared`.
+
+```
+src/
+├─ app/          маршруты Expo Router: вкладки, онбординг, настройки
+├─ features/     profile · nutrition · habits · workouts · progress
+│  └─ <feature>/ components · hooks · lib (расчёты + тесты) · api · repo.ts
+└─ shared/       ui · theme · db · api · hooks · lib · i18n
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Правило импортов: `app` → `features` → `shared`. Фичи не импортируют друг друга.
 
-### Other setup steps
+<details>
+<summary><b>Как считается норма</b></summary>
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+- Базовый обмен по формуле Миффлина — Сан-Жеора × коэффициент активности
+- Поправка на цель: снижение −13%, поддержание 0, рекомпозиция −5%, набор +10%
+- Белок 1,8–2,2 г на кг веса в зависимости от цели, жиры 1 г/кг, углеводы — всё остальное
+</details>
 
-## Learn more
+## Запуск
 
-To learn more about developing your project with Expo, look at the following resources:
+Понадобятся [Node.js LTS](https://nodejs.org/) и приложение [Expo Go](https://expo.dev/go) на Android.
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+```bash
+git clone https://github.com/radochinakatya/Gainly.git
+cd Gainly/gainly
+npm install
+npx expo start
+```
 
-## Join the community
+Отсканируй QR-код из терминала в Expo Go.
 
-Join our community of developers creating universal apps.
+| Команда | Что делает |
+| --- | --- |
+| `npm start` | dev-сервер Expo |
+| `npm run lint` | ESLint, включая порядок свойств в стилях |
+| `npm run typecheck` | проверка типов TypeScript |
+| `npm test` | юнит-тесты и тесты компонентов |
+| `eas build -p android --profile preview` | сборка APK |
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Для плана от ИИ нужен свой API-ключ Alibaba Cloud Model Studio. Он вводится в приложении (Настройки → ИИ), хранится в защищённом хранилище телефона и никуда не попадает из кода.
+
+## Дорожная карта
+
+- [ ] Каркас: навигация, тема, база данных, CI
+- [ ] Онбординг и расчёт нормы КБЖУ
+- [ ] Дневник питания, поиск продуктов, рецепты
+- [ ] Главный экран и привычки
+- [ ] Тренировки: планы, активная тренировка, таймер, прогрессия
+- [ ] План тренировок от ИИ (Qwen)
+- [ ] Прогресс, замеры, экспорт и импорт
+- [ ] Сборка APK
+- [ ] Сканер штрихкодов, шаги из Health Connect, виджет на рабочий стол
+
+## Об авторе
+
+Проект создан для себя и для прокачки JavaScript и React Native: от архитектуры и работы с базой данных до тестов, работы с внешним API и сборки приложения.
