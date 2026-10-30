@@ -42,7 +42,7 @@
     <td align="center"><img src="docs/images/screens/habits.png" width="200" alt="Привычки"><br><sub><b>Привычки</b><br>серии и тепловая карта</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/images/screens/workout.png" width="200" alt="Тренировка"><br><sub><b>Тренировка</b><br>подходы и таймер отдыха</sub></td>
+    <td align="center"><img src="docs/images/screens/workoutTimer.png" width="200" alt="Тренировка"><br><sub><b>Тренировка</b><br>подходы и таймер отдыха</sub></td>
     <td align="center"><img src="docs/images/screens/workout-done.png" width="200" alt="Итог тренировки"><br><sub><b>Итог тренировки</b><br>рекорды и тоннаж</sub></td>
     <td align="center"><img src="docs/images/screens/progress.png" width="200" alt="Прогресс"><br><sub><b>Прогресс</b><br>неделя, замеры, достижения</sub></td>
     <td align="center"><img src="docs/images/screens/onboarding-norm.png" width="200" alt="Расчёт нормы"><br><sub><b>Расчёт нормы</b><br>КБЖУ под цель</sub></td>
