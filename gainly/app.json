@@ -1,23 +1,28 @@
 {
   "expo": {
-    "name": "gainly",
+    "name": "Gainly",
     "slug": "gainly",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "gainly",
-    "userInterfaceStyle": "automatic",
-    "ios": {
-      "icon": "./assets/expo.icon"
-    },
+    "description": "Питание, тренировки и прогресс в одном приложении",
+    "userInterfaceStyle": "light",
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#FF8FC0",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.VIBRATE",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.ACTIVITY_RECOGNITION"
+      ],
+      "package": "com.gainly.app",
+      "versionCode": 1
     },
     "web": {
       "output": "server",
@@ -28,15 +33,47 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
+          "backgroundColor": "#FBF6EC",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }
       ],
-      "expo-font"
+      "expo-font",
+      "expo-sqlite",
+      "expo-sharing",
+      "expo-secure-store",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Камера нужна, чтобы считывать штрихкоды продуктов. Фото не сохраняются.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Доступ к фото нужен, чтобы добавить фото прогресса. Оно остаётся на телефоне.",
+          "cameraPermission": "Камера нужна, чтобы снять фото прогресса. Оно остаётся на телефоне.",
+          "microphonePermission": false
+        }
+      ],
+      "expo-notifications",
+      "expo-document-picker",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "compileSdkVersion": 37,
+            "targetSdkVersion": 36,
+            "minSdkVersion": 29
+          }
+        }
+      ],
+      "./plugins/withStepsAccess",
+      "./plugins/withReleaseSigning",
+      "./plugins/withShortCxxPath"
     ],
     "experiments": {
-      "typedRoutes": true,
       "reactCompiler": true
     }
   }

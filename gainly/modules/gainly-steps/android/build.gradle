@@ -1,0 +1,32 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.gainlysteps'
+version = '0.1.0'
+
+// Samsung Health Data SDK скачивается с developer.samsung.com/health/data после принятия лицензии
+// и кладётся сюда как libs/samsung-health-data-api.aar. Пока файла нет, собирается заглушка
+// (Samsung Health показывает статус «в сборке нет SDK»), а шагомер телефона работает без SDK.
+def samsungSdk = file('libs/samsung-health-data-api.aar')
+
+android {
+  namespace "expo.modules.gainlysteps"
+  defaultConfig {
+    versionCode 1
+    versionName "0.1.0"
+  }
+  sourceSets {
+    main {
+      java.srcDirs += (samsungSdk.exists() ? 'src/sdk/java' : 'src/stub/java')
+    }
+  }
+}
+
+dependencies {
+  if (samsungSdk.exists()) {
+    implementation files('libs/samsung-health-data-api.aar')
+    implementation 'com.google.code.gson:gson:2.9.0'
+  }
+}

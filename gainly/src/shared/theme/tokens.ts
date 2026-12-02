@@ -1,5 +1,5 @@
 export const colors = {
-   // основа
+  // основа
   bg: '#FBF6EC',
   surface: '#FFFFFF',
   line: '#F1EBDF',
@@ -25,6 +25,21 @@ export const colors = {
   bodySoft: '#E9E2FF',
   training: '#FFAA5C',
   trainingSoft: '#FFE3C7',
+  // тёмные оттенки текста на цветных карточках разделов
+  foodInk: '#4A4238',
+  waterInk: '#2B3D52',
+  activityInk: '#344A2A',
+  bodyInk: '#3A3158',
+  trainingInk: '#5A3E22',
+  accentInk: '#4D2A3B',
+  inkSoft: '#4A4540',
+  // служебные
+  track: '#D9D1C4',
+  trackSoft: '#E9E1D3',
+  divider: '#F4EFE7',
+  streak: '#E8590C',
+  pink: '#FFD9EA',
+  dangerSoft: '#FDE2E0',
   nav: '#1A1A1A',
   navInk: '#CFC8BE',
   // статусы
@@ -33,6 +48,17 @@ export const colors = {
   warningSoft: '#FFE3C7',
   danger: '#C62828',
   overlay: 'rgba(26, 26, 26, 0.45)',
+} as const;
+
+export const buttonColors = {
+  primary:   { bg: colors.ink,        bgPressed: '#3A3A3A',      fg: colors.surface },
+  secondary: { bg: colors.surface,    bgPressed: colors.line,    fg: colors.ink, border: colors.line },
+  accent:    { bg: colors.accent,     bgPressed: '#F27BB0',      fg: colors.ink },
+  soft:      { bg: colors.bg,         bgPressed: colors.line,    fg: colors.ink },
+  danger:    { bg: '#FDE2E0',         bgPressed: '#F9CFCB',      fg: colors.danger },
+  outlineDanger: { bg: 'transparent', bgPressed: '#FDE2E0', fg: '#B71C1C', border: '#C62828' },
+  ghost:     { bg: 'transparent',     bgPressed: colors.line,    fg: colors.muted },
+  disabled:  { bg: '#ECE6DB',                                    fg: colors.disabled },
 } as const;
 
 export const radius = {
@@ -77,4 +103,5 @@ export const typography = {
 } as const;
 
 export type ColorName = keyof typeof colors;
+export type ButtonColorName = keyof typeof buttonColors;
 export type TypographyVariant = keyof typeof typography;

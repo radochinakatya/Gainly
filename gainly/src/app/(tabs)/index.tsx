@@ -1,17 +1,97 @@
-import { Text, View, StyleSheet } from "react-native";
+import { router } from 'expo-router';
+import { useEffect } from 'react';
+import { NormShiftCard } from '../../features/profile/components/NormShiftCard';
+import { askAboutStepsOnce } from '../../features/steps/connect';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { CaretDownIcon, FireIcon, UserIcon } from 'phosphor-react-native';
+import { KcalCard } from '../../features/today/components/KcalCard';
+import { StepsTile, WaterTile, WeightTile } from '../../features/today/components/Tiles';
+import { WorkoutBanner } from '../../features/today/components/WorkoutBanner';
+import { loadToday } from '../../features/today/data';
+import { beginWorkout } from '../../features/workouts/begin';
+import { WATER_ID } from '../../features/habits/lib/habits';
+import { addValue } from '../../features/habits/repo';
+import { useQuery } from '../../shared/hooks/useQuery';
+import { formatDay, today } from '../../shared/lib/dates';
+import { colors, radius, space } from '../../shared/theme/tokens';
+import { ScreenSkeleton } from '../../shared/ui/Blocks/blocks';
+import { Screen } from '../../shared/ui/Screen';
+import { Text } from '../../shared/ui/Text';
+import { plural } from '../../shared/lib/format';
 
-export default function Index() {
+/** 2.1 Сегодня («Мой день»). */
+export default function Today() {
+  const key = today();
+  const { data } = useQuery(() => loadToday(key), [key]);
+  useEffect(() => {
+    void askAboutStepsOnce();
+  }, []);
+  if (!data) return <ScreenSkeleton />;
+
+  const w = data.workout;
   return (
-    <View style={styles.container}>
-      <Text>Edit src/app/index.tsx to edit this screen.</Text>
-    </View>
+    <Screen>
+      <View style={styles.header}>
+        <View style={styles.flex}>
+          <Text variant="h1" accessibilityRole="header">
+            Мой день
+          </Text>
+          <Pressable onPress={() => router.navigate('/food')} accessibilityRole="button" accessibilityLabel={`${formatDay()}, открыть дневник`} style={styles.date}>
+            <Text variant="bodyS" color="muted" style={{ fontFamily: 'Manrope_500Medium' }}>
+              {formatDay()}
+            </Text>
+            <CaretDownIcon size={16} color={colors.muted} />
+          </Pressable>
+        </View>
+        <Pressable onPress={() => router.push('/habits')} accessibilityRole="button" accessibilityLabel={`Серия ${data.streak} ${plural(data.streak, ['день', 'дня', 'дней'])}`} style={[styles.pill, styles.streak]}>
+          <FireIcon size={18} color={colors.streak} />
+          <Text variant="bodySStrong" style={{ fontFamily: 'Manrope_700Bold' }}>
+            {data.streak}
+          </Text>
+        </Pressable>
+        <Pressable onPress={() => router.push('/settings')} accessibilityRole="button" accessibilityLabel="Профиль и настройки" style={styles.avatar}>
+          <UserIcon size={24} color={colors.ink} />
+        </Pressable>
+      </View>
+
+      <NormShiftCard />
+
+      <KcalCard
+        norm={data.norm}
+        eaten={data.eaten}
+        hint={data.hint?.text}
+        onPress={() => router.navigate('/food')}
+        onHintPress={() => router.push({ pathname: '/food/search', params: { meal: data.meal } })}
+      />
+
+      <View style={styles.row}>
+        <StepsTile data={data} todayKey={key} onPress={() => router.push('/habits')} />
+        <View style={[styles.flex, { gap: space.sm }]}>
+          <WaterTile water={data.water} goal={data.waterGoal} onAdd={() => addValue(WATER_ID, 250, key, 4000)} onRemove={() => addValue(WATER_ID, -250, key)} />
+          <WeightTile weight={data.weight} delta={data.weightDelta} onPress={() => router.push('/measure')} />
+        </View>
+      </View>
+
+      {w ? (
+        <WorkoutBanner
+          done={w.doneToday}
+          caption={w.doneToday ? 'Сегодня выполнена' : `Сегодня${w.time ? ` в ${w.time}` : ''}, ${w.count} ${plural(w.count, ['упражнение', 'упражнения', 'упражнений'])}`}
+          title={w.title}
+          onPress={() => (w.doneToday && w.workoutId ? router.push({ pathname: '/workouts/done', params: { id: w.workoutId } }) : beginWorkout(w.planDayId))}
+        />
+      ) : (
+        <WorkoutBanner caption="Сегодня без плана" title="Начать свободную тренировку" onPress={() => beginWorkout()} />
+      )}
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  flex: { flex: 1 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingBottom: space.xxs },
+  date: { flexDirection: 'row', alignItems: 'center', gap: space.xxs, minHeight: 28 },
+  row: { flexDirection: 'row', gap: space.sm },
+  pill: { borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: space.xxs, height: 40 },
+  streak: { backgroundColor: colors.surface, paddingHorizontal: space.sm },
+  avatar: { backgroundColor: colors.food, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', width: 48, height: 48 },
 });

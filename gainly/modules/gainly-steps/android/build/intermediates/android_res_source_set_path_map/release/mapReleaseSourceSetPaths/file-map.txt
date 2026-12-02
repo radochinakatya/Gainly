@@ -1,0 +1,9 @@
+expo.modules.gainlysteps.gainly-steps-pngs-0 C:\Users\User\Desktop\Gainly\gainly\modules\gainly-steps\android\build\generated\res\pngs\release
+expo.modules.gainlysteps.gainly-steps-updated_navigation_xml-1 C:\Users\User\Desktop\Gainly\gainly\modules\gainly-steps\android\build\generated\updated_navigation_xml\release
+expo.modules.gainlysteps.gainly-steps-mergeReleaseResources-2 C:\Users\User\Desktop\Gainly\gainly\modules\gainly-steps\android\build\intermediates\incremental\release\mergeReleaseResources\merged.dir
+expo.modules.gainlysteps.gainly-steps-mergeReleaseResources-3 C:\Users\User\Desktop\Gainly\gainly\modules\gainly-steps\android\build\intermediates\incremental\release\mergeReleaseResources\stripped.dir
+expo.modules.gainlysteps.gainly-steps-release-4 C:\Users\User\Desktop\Gainly\gainly\modules\gainly-steps\android\build\intermediates\merged_res\release\mergeReleaseResources
+expo.modules.gainlysteps.gainly-steps-release-5 C:\Users\User\Desktop\Gainly\gainly\modules\gainly-steps\android\build\intermediates\packaged_res\release\packageReleaseResources
+expo.modules.gainlysteps.gainly-steps-main-6 C:\Users\User\Desktop\Gainly\gainly\modules\gainly-steps\android\src\main\res
+expo.modules.gainlysteps.gainly-steps-release-7 C:\Users\User\Desktop\Gainly\gainly\modules\gainly-steps\android\src\release\res
+gradleHome-0 C:\Users\User\.gradle

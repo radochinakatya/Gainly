@@ -1,0 +1,100 @@
+import { create } from 'zustand';
+
+/** Таблицы по ТЗ (Dexie → SQLite). Для каждой перечислены индексируемые поля. */
+export const TABLES = {
+  products: ['name', 'barcode', 'source'],
+  recipes: ['name'],
+  dishes: ['name', 'meal'],
+  foodEntries: ['date', 'meal'],
+  mealFeelings: ['date', 'meal'],
+  habits: ['archived', 'order'],
+  habitLogs: ['habitId', 'date'],
+  exercises: ['name', 'muscle'],
+  plans: ['active'],
+  workouts: ['date', 'finishedAt'],
+  measurements: ['date'],
+  photos: ['date'],
+  meta: [],
+} as const satisfies Record<string, readonly string[]>;
+
+export type TableName = keyof typeof TABLES;
+export const TABLE_NAMES = Object.keys(TABLES) as TableName[];
+
+export type Doc = { id: string };
+type Scalar = string | number | boolean | null;
+export type Query = {
+  eq?: Record<string, Scalar>;
+  gte?: Record<string, string | number>;
+  lte?: Record<string, string | number>;
+  orderBy?: string;
+  desc?: boolean;
+  limit?: number;
+};
+
+export interface Store {
+  put<T extends Doc>(table: TableName, doc: T): Promise<void>;
+  putMany<T extends Doc>(table: TableName, docs: T[]): Promise<void>;
+  get<T extends Doc>(table: TableName, id: string): Promise<T | undefined>;
+  remove(table: TableName, id: string): Promise<void>;
+  query<T extends Doc>(table: TableName, q?: Query): Promise<T[]>;
+  count(table: TableName): Promise<number>;
+  /** Все таблицы целиком: для резервной копии. */
+  dump(): Promise<Record<TableName, Doc[]>>;
+  /** Заменяет все данные (восстановление и «удалить всё»). */
+  restore(data: Partial<Record<TableName, Doc[]>>): Promise<void>;
+}
+
+/** Индексные поля хранятся числами/строками: boolean → 0/1. */
+export const norm = (v: unknown) => (v === true ? 1 : v === false ? 0 : v === undefined ? null : v);
+
+/** Счётчик изменений: экраны перечитывают данные, когда он растёт. */
+export const useDbVersion = create<{ version: number; bump: () => void }>((set) => ({
+  version: 0,
+  bump: () => set((s) => ({ version: s.version + 1 })),
+}));
+
+/** Растёт при каждой записи в таблицу продуктов: по нему сбрасывается поисковый кэш. */
+let productsStamp = 0;
+export const getProductsStamp = () => productsStamp;
+
+/** Оборачивает хранилище и сообщает подписчикам о каждой записи. */
+export class ReactiveStore implements Store {
+  constructor(private readonly inner: Store) {}
+  /** Метка продуктов растёт ещё и после записи: чтение, начавшееся посреди записи, не должно застрять в кэше. */
+  private done<T>(p: Promise<T>, products = false) {
+    return p.then((r) => {
+      if (products) productsStamp++;
+      useDbVersion.getState().bump();
+      return r;
+    });
+  }
+  put<T extends Doc>(t: TableName, d: T) { if (t === 'products') productsStamp++; return this.done(this.inner.put(t, d), t === 'products'); }
+  putMany<T extends Doc>(t: TableName, d: T[]) { if (t === 'products') productsStamp++; return this.done(this.inner.putMany(t, d), t === 'products'); }
+  get<T extends Doc>(t: TableName, id: string) { return this.inner.get<T>(t, id); }
+  remove(t: TableName, id: string) { if (t === 'products') productsStamp++; return this.done(this.inner.remove(t, id), t === 'products'); }
+  query<T extends Doc>(t: TableName, q?: Query) { return this.inner.query<T>(t, q); }
+  count(t: TableName) { return this.inner.count(t); }
+  dump() { return this.inner.dump(); }
+  restore(d: Partial<Record<TableName, Doc[]>>) { productsStamp++; return this.done(this.inner.restore(d), true); }
+}
+
+let current: Store | undefined;
+let opener: (() => Promise<Store>) | undefined;
+let opening: Promise<Store> | undefined;
+
+/** Тесты подставляют хранилище в памяти. */
+export function setStore(store: Store | undefined) {
+  current = store ? new ReactiveStore(store) : undefined;
+  opening = undefined;
+}
+export function setStoreOpener(fn: () => Promise<Store>) {
+  opener = fn;
+}
+
+/** Хранилище приложения. Первый вызов открывает SQLite. */
+export async function getStore(): Promise<Store> {
+  if (current) return current;
+  if (!opener) throw new Error('Хранилище не настроено');
+  opening ??= opener().then((s) => (current = new ReactiveStore(s)));
+  return opening;
+}

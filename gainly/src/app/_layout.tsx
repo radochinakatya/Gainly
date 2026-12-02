@@ -1,5 +1,113 @@
-import { Stack } from "expo-router";
+import { Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold, useFonts } from '@expo-google-fonts/manrope';
+import { router, Stack, useSegments } from 'expo-router';
+import * as Notifications from 'expo-notifications';
+import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect, useState } from 'react';
+import { AppState } from 'react-native';
+import { syncSteps } from '../features/steps/steps';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { getProfile, isProfileValid } from '../features/profile/repo';
+import { useSession } from '../features/workouts/session';
+import { installSqlite } from '../shared/db/client';
+import { getAppSettings } from '../shared/db/meta';
+import { ensureCatalog, ensureSeed } from '../shared/db/seed';
+import { warmProducts } from '../features/nutrition/repo';
+import { getStore } from '../shared/db/store';
+import { useQuery } from '../shared/hooks/useQuery';
+import { configureNotifications, syncReminders } from '../shared/lib/notifications';
+import { colors } from '../shared/theme/tokens';
+import { ToastHost } from '../shared/ui/Toast/Toast';
+
+SplashScreen.preventAutoHideAsync();
+installSqlite();
+
+/** Открывает БД, кладёт справочники, поднимает незавершённую тренировку и напоминания. */
+function useBootstrap() {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        await getStore();
+        await ensureSeed();
+        void ensureCatalog().then(warmProducts);
+        await useSession.getState().load();
+        configureNotifications();
+        void getAppSettings().then(syncReminders);
+        void syncSteps();
+      } catch (e) {
+        console.warn('bootstrap', e);
+      } finally {
+        if (alive) setReady(true);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return ready;
+}
+
+/** Нажатие на напоминание «Как с сытостью?» открывает шторку для нужного приёма пищи. */
+/** Шаги из Samsung Health подтягиваются каждый раз, когда приложение возвращается на экран. */
+function useStepsSync() {
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active') void syncSteps();
+    });
+    return () => sub.remove();
+  }, []);
+}
+
+function useNotificationTaps() {
+  useEffect(() => {
+    const sub = Notifications.addNotificationResponseReceivedListener((r) => {
+      const d = r.notification.request.content.data as { kind?: string; date?: string; meal?: string } | undefined;
+      if (d?.kind === 'feeling') router.push({ pathname: '/food/feeling', params: { date: d.date, meal: d.meal } });
+    });
+    return () => sub.remove();
+  }, []);
+}
+
+/** Пока профиля нет, всё ведёт в онбординг. */
+function OnboardingGate() {
+  const segments = useSegments();
+  const { data: profile, loading } = useQuery(getProfile);
+  const inOnboarding = segments[0] === 'onboarding';
+  useEffect(() => {
+    if (!loading && profile !== undefined && !isProfileValid(profile) && !inOnboarding) router.replace('/onboarding/about');
+  }, [loading, profile, inOnboarding]);
+  return null;
+}
 
 export default function RootLayout() {
-  return <Stack />;
+  const [fontsLoaded] = useFonts({ Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold });
+  const ready = useBootstrap();
+  useNotificationTaps();
+  useStepsSync();
+  const loaded = fontsLoaded && ready;
+  useEffect(() => {
+    if (loaded) SplashScreen.hideAsync();
+  }, [loaded]);
+  if (!loaded) return null;
+
+  const modal = { presentation: 'transparentModal', animation: 'fade', contentStyle: { backgroundColor: 'transparent' } } as const;
+
+  return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <StatusBar style="dark" />
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'slide_from_right' }}>
+          <Stack.Screen name="quick-add" options={modal} />
+          <Stack.Screen name="food/entry/[id]" options={modal} />
+          <Stack.Screen name="food/feeling" options={modal} />
+          <Stack.Screen name="workouts/done" options={{ gestureEnabled: false }} />
+        </Stack>
+        <OnboardingGate />
+        <ToastHost />
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
+  );
 }

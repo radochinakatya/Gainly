@@ -1,0 +1,40 @@
+import { MemoryStore } from '../memoryStore';
+import { setStore } from '../store';
+import type { Product } from '../types';
+import { getMeta } from '../meta';
+import { searchProducts } from '../../../features/nutrition/repo';
+import { buildBackup } from '../../../features/data/backup';
+import { CATALOG_PRODUCTS, catalogId } from './catalog';
+import { ensureCatalog, ensureSeed } from './index';
+
+beforeEach(() => setStore(new MemoryStore()));
+
+describe('встроенный каталог продуктов', () => {
+  it('большой, с корректными КБЖУ и уникальными id', () => {
+    expect(CATALOG_PRODUCTS.length).toBeGreaterThan(5000);
+    expect(new Set(CATALOG_PRODUCTS.map((p) => p.id)).size).toBe(CATALOG_PRODUCTS.length);
+    for (const p of CATALOG_PRODUCTS) {
+      expect(p.per100.kcal).toBeGreaterThanOrEqual(0);
+      expect(p.per100.kcal).toBeLessThanOrEqual(1000);
+      expect(p.source).toBe('catalog');
+    }
+  });
+  it('id устойчив: по штрихкоду или по названию и бренду', () => {
+    expect(catalogId('x', 'y', '123')).toBe('cat-123');
+    expect(catalogId('Хлеб', 'Аютинский', '')).toBe(catalogId('Хлеб', 'Аютинский', ''));
+  });
+  it('ensureSeed кладёт каталог один раз, поиск находит Teos, Аютинский и Табрис', async () => {
+    await ensureSeed();
+    await ensureCatalog();
+    expect(await getMeta<number>('catalogSeeded', 0)).toBe(2);
+    for (const q of ['teos греческий', 'аютинский', 'табрис']) expect((await searchProducts(q)).length).toBeGreaterThan(0);
+    await ensureSeed();
+    await ensureCatalog();
+  });
+  it('резервная копия не раздувается каталогом', async () => {
+    await ensureSeed();
+    await ensureCatalog();
+    const b = await buildBackup();
+    expect((b.tables.products as Product[]).some((p) => p.source === 'catalog')).toBe(false);
+  });
+});
