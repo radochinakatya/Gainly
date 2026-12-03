@@ -1,9 +1,15 @@
-import { Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold, useFonts } from '@expo-google-fonts/manrope';
+import {
+  Manrope_400Regular,
+  Manrope_500Medium,
+  Manrope_600SemiBold,
+  Manrope_700Bold,
+  useFonts,
+} from '@expo-google-fonts/manrope';
 import { router, Stack, useSegments } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
+import { Component, useEffect, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 import { syncSteps } from '../features/steps/steps';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -18,16 +24,51 @@ import { getStore } from '../shared/db/store';
 import { useQuery } from '../shared/hooks/useQuery';
 import { configureNotifications, syncReminders } from '../shared/lib/notifications';
 import { colors } from '../shared/theme/tokens';
+import { Text } from '../shared/ui/Text';
 import { ToastHost } from '../shared/ui/Toast/Toast';
 
-SplashScreen.preventAutoHideAsync();
+SplashScreen.preventAutoHideAsync().catch(() => {});
 installSqlite();
+
+const BOOTSTRAP_MS = 12_000;
+
+/** В release нет красного экрана: ошибка отрисовки иначе выглядит как мгновенное закрытие. */
+class RootErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
+  state = { error: null as Error | null };
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+  render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <GestureHandlerRootView
+        style={{
+          backgroundColor: colors.bg,
+          flex: 1,
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: 24,
+        }}
+      >
+        <Text variant="h2">Не удалось открыть экран</Text>
+        <Text color="muted" style={{ textAlign: 'center' }}>
+          {this.state.error.message}
+        </Text>
+      </GestureHandlerRootView>
+    );
+  }
+}
 
 /** Открывает БД, кладёт справочники, поднимает незавершённую тренировку и напоминания. */
 function useBootstrap() {
   const [ready, setReady] = useState(false);
   useEffect(() => {
     let alive = true;
+    const timeout = setTimeout(() => {
+      if (!alive) return;
+      console.warn('bootstrap timeout');
+      setReady(true);
+    }, BOOTSTRAP_MS);
     (async () => {
       try {
         await getStore();
@@ -45,6 +86,7 @@ function useBootstrap() {
     })();
     return () => {
       alive = false;
+      clearTimeout(timeout);
     };
   }, []);
   return ready;
@@ -64,8 +106,10 @@ function useStepsSync() {
 function useNotificationTaps() {
   useEffect(() => {
     const sub = Notifications.addNotificationResponseReceivedListener((r) => {
-      const d = r.notification.request.content.data as { kind?: string; date?: string; meal?: string } | undefined;
-      if (d?.kind === 'feeling') router.push({ pathname: '/food/feeling', params: { date: d.date, meal: d.meal } });
+      const d = r.notification.request.content.data as
+        { kind?: string; date?: string; meal?: string } | undefined;
+      if (d?.kind === 'feeling')
+        router.push({ pathname: '/food/feeling', params: { date: d.date, meal: d.meal } });
     });
     return () => sub.remove();
   }, []);
@@ -77,37 +121,58 @@ function OnboardingGate() {
   const { data: profile, loading } = useQuery(getProfile);
   const inOnboarding = segments[0] === 'onboarding';
   useEffect(() => {
-    if (!loading && profile !== undefined && !isProfileValid(profile) && !inOnboarding) router.replace('/onboarding/about');
+    if (!loading && profile !== undefined && !isProfileValid(profile) && !inOnboarding)
+      router.replace('/onboarding/about');
   }, [loading, profile, inOnboarding]);
   return null;
 }
 
 export default function RootLayout() {
-  const [fontsLoaded] = useFonts({ Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold });
+  const [fontsLoaded, fontError] = useFonts({
+    Manrope_400Regular,
+    Manrope_500Medium,
+    Manrope_600SemiBold,
+    Manrope_700Bold,
+  });
   const ready = useBootstrap();
   useNotificationTaps();
   useStepsSync();
-  const loaded = fontsLoaded && ready;
+  const loaded = (fontsLoaded || fontError != null) && ready;
   useEffect(() => {
-    if (loaded) SplashScreen.hideAsync();
+    if (fontError) console.warn('fonts', fontError);
+  }, [fontError]);
+  useEffect(() => {
+    if (loaded) SplashScreen.hideAsync().catch(() => {});
   }, [loaded]);
   if (!loaded) return null;
 
-  const modal = { presentation: 'transparentModal', animation: 'fade', contentStyle: { backgroundColor: 'transparent' } } as const;
+  const modal = {
+    presentation: 'transparentModal',
+    animation: 'fade',
+    contentStyle: { backgroundColor: 'transparent' },
+  } as const;
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <SafeAreaProvider>
-        <StatusBar style="dark" />
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'slide_from_right' }}>
-          <Stack.Screen name="quick-add" options={modal} />
-          <Stack.Screen name="food/entry/[id]" options={modal} />
-          <Stack.Screen name="food/feeling" options={modal} />
-          <Stack.Screen name="workouts/done" options={{ gestureEnabled: false }} />
-        </Stack>
-        <OnboardingGate />
-        <ToastHost />
-      </SafeAreaProvider>
+      <RootErrorBoundary>
+        <SafeAreaProvider>
+          <StatusBar style="dark" />
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              contentStyle: { backgroundColor: colors.bg },
+              animation: 'slide_from_right',
+            }}
+          >
+            <Stack.Screen name="quick-add" options={modal} />
+            <Stack.Screen name="food/entry/[id]" options={modal} />
+            <Stack.Screen name="food/feeling" options={modal} />
+            <Stack.Screen name="workouts/done" options={{ gestureEnabled: false }} />
+          </Stack>
+          <OnboardingGate />
+          <ToastHost />
+        </SafeAreaProvider>
+      </RootErrorBoundary>
     </GestureHandlerRootView>
   );
 }

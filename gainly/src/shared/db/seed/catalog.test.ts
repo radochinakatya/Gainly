@@ -4,8 +4,10 @@ import type { Product } from '../types';
 import { getMeta } from '../meta';
 import { searchProducts } from '../../../features/nutrition/repo';
 import { buildBackup } from '../../../features/data/backup';
-import { CATALOG_PRODUCTS, catalogId } from './catalog';
+import { catalogId, getCatalogProducts } from './catalog';
 import { ensureCatalog, ensureSeed } from './index';
+
+const CATALOG_PRODUCTS = getCatalogProducts();
 
 beforeEach(() => setStore(new MemoryStore()));
 
@@ -27,7 +29,8 @@ describe('встроенный каталог продуктов', () => {
     await ensureSeed();
     await ensureCatalog();
     expect(await getMeta<number>('catalogSeeded', 0)).toBe(2);
-    for (const q of ['teos греческий', 'аютинский', 'табрис']) expect((await searchProducts(q)).length).toBeGreaterThan(0);
+    for (const q of ['teos греческий', 'аютинский', 'табрис'])
+      expect((await searchProducts(q)).length).toBeGreaterThan(0);
     await ensureSeed();
     await ensureCatalog();
   });

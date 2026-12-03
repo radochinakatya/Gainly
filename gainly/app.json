@@ -65,7 +65,9 @@
           "android": {
             "compileSdkVersion": 37,
             "targetSdkVersion": 36,
-            "minSdkVersion": 29
+            "minSdkVersion": 29,
+            "enableMinifyInReleaseBuilds": false,
+            "extraProguardRules": "-keep class expo.modules.gainlysteps.** { *; }\n-keep class com.swmansion.reanimated.** { *; }\n-keep class com.swmansion.worklets.** { *; }"
           }
         }
       ],

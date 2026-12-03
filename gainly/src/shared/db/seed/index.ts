@@ -1,14 +1,17 @@
 import { getMeta, setMeta } from '../meta';
 import { getStore, type Store, type TableName } from '../store';
 import { BASE_EXERCISES } from './exercises';
-import { CATALOG_PRODUCTS } from './catalog';
 import { BASE_PRODUCTS } from './products';
 
 const SEED_VERSION = 1;
 /** Растёт, когда каталог пересобран: новые продукты добавляются, правки пользователя в «Моё» не трогаются. */
 const CATALOG_VERSION = 2;
 
-async function missing<T extends { id: string }>(store: Store, table: TableName, docs: T[]): Promise<T[]> {
+async function missing<T extends { id: string }>(
+  store: Store,
+  table: TableName,
+  docs: T[],
+): Promise<T[]> {
   const have = await Promise.all(docs.map((d) => store.get(table, d.id)));
   return docs.filter((_, i) => !have[i]);
 }
@@ -33,9 +36,12 @@ let catalogRun: Promise<void> | null = null;
 export function ensureCatalog(): Promise<void> {
   catalogRun ??= (async () => {
     if ((await getMeta<number>('catalogSeeded', 0)) >= CATALOG_VERSION) return;
+    // Динамический импорт: 1.7 МБ JSON и 17 тысяч карточек не разбираются, пока открывается корневой экран.
+    const { catalogLength, catalogSlice } = await import('./catalog');
     const store = await getStore();
-    for (let i = 0; i < CATALOG_PRODUCTS.length; i += 400) {
-      await store.putMany('products', CATALOG_PRODUCTS.slice(i, i + 400));
+    const total = catalogLength();
+    for (let i = 0; i < total; i += 400) {
+      await store.putMany('products', catalogSlice(i, i + 400));
       await new Promise((r) => setTimeout(r, 0));
     }
     await setMeta('catalogSeeded', CATALOG_VERSION);

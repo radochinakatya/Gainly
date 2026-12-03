@@ -7,17 +7,16 @@ const { withAppBuildGradle } = require('expo/config-plugins');
 module.exports = function withShortCxxPath(config) {
   return withAppBuildGradle(config, (c) => {
     if (process.platform !== 'win32' || c.modResults.contents.includes('gainlyShortCxx')) return c;
-    c.modResults.contents = c.modResults.contents.replace(
-      /android \{\n/,
-      `android {
-    // gainlyShortCxx
-    externalNativeBuild {
-        cmake {
-            buildStagingDirectory file('C:/gcxx')
-        }
-    }
-`,
+    // GAINLY_CXX_ROOT задаёт scripts/build-apk.ps1: каталог должен существовать до prebuild.
+    const cxxRoot = (process.env.GAINLY_CXX_ROOT || 'C:/gcxx').replace(/\\/g, '/');
+    const injected = c.modResults.contents.replace(
+      /android \{[ \t]*\r?\n/,
+      `android {\n    // gainlyShortCxx\n    externalNativeBuild {\n        cmake {\n            buildStagingDirectory file('${cxxRoot}')\n        }\n    }\n`,
     );
+    if (injected === c.modResults.contents) {
+      throw new Error('withShortCxxPath: в android/app/build.gradle не найден блок android {');
+    }
+    c.modResults.contents = injected;
     return c;
   });
 };

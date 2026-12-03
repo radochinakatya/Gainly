@@ -70,7 +70,9 @@
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "format": "prettier --write .",
-    "test": "jest"
+    "test": "jest",
+    "build:apk": "node scripts/build-apk-run.mjs",
+    "verify:apk": "node scripts/verify-apk.mjs"
   },
   "private": true,
   "jest": {

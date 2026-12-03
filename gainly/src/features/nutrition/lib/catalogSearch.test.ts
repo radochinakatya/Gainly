@@ -1,5 +1,7 @@
-import { CATALOG_PRODUCTS } from '../../../shared/db/seed/catalog';
+import { getCatalogProducts } from '../../../shared/db/seed/catalog';
 import { searchRank } from './searchText';
+
+const CATALOG_PRODUCTS = getCatalogProducts();
 
 const run = (q: string) => searchRank(CATALOG_PRODUCTS, q, (p) => `${p.name} ${p.brand ?? ''}`);
 
@@ -11,7 +13,9 @@ describe('поиск по встроенному каталогу', () => {
     expect(ms).toBeLessThan(1500);
     expect(jam.length).toBeGreaterThan(0);
     expect(jam.slice(0, 5).every((p) => /малин/i.test(p.name))).toBe(true);
-    expect(run('греческий йогурт теос').some((p) => /teos/i.test(p.name + (p.brand ?? '')))).toBe(true);
+    expect(run('греческий йогурт теос').some((p) => /teos/i.test(p.name + (p.brand ?? '')))).toBe(
+      true,
+    );
     expect(run('аютинский').length).toBeGreaterThan(0);
     expect(run('куриная грудка').length).toBeGreaterThan(3);
   });
