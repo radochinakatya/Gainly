@@ -74,8 +74,11 @@ notes.push('ABI: ' + (abis.join(', ') || 'нет'));
 if (!arm.length) errors.push('нет lib/arm64-v8a. Обычный телефон этот APK не запустит (INSTALL_FAILED_NO_MATCHING_ABIS или мгновенный вылет).');
 else if (!arm.some((n) => n.includes('hermes'))) errors.push('в arm64-v8a нет libhermes*.so, а проект собран с Hermes.');
 if (!names.some((n) => n.endsWith('.dex'))) errors.push('нет classes.dex, пакет повреждён.');
-const signed = names.some((n) => n.startsWith('META-INF/') && (n.endsWith('.SF') || n.endsWith('.RSA') || n.endsWith('.EC')));
-if (!signed) errors.push('нет подписи JAR (META-INF). Система откажется ставить пакет.');
+const jarSigned = names.some((n) => n.startsWith('META-INF/') && (n.endsWith('.SF') || n.endsWith('.RSA') || n.endsWith('.EC')));
+// При minSdk >= 24 AGP подписывает только схемами v2/v3: подпись лежит в APK Signing Block, а не в META-INF.
+const blockSigned = buf.includes(Buffer.from('APK Sig Block 42', 'latin1'));
+if (!jarSigned && !blockSigned) errors.push('нет подписи: ни JAR (META-INF), ни APK Signing Block (v2/v3). Система откажется ставить пакет.');
+notes.push('подпись: ' + [jarSigned && 'v1 (JAR)', blockSigned && 'v2/v3 (APK Signing Block)'].filter(Boolean).join(', '));
 
 stdout.write(`APK: ${apk}\n`);
 for (const line of notes) stdout.write(`  ${line}\n`);

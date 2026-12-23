@@ -1,0 +1,94 @@
+# Gainly: сборка APK и публикация релиза на GitHub (Windows).
+#
+# Нужен GNU make для Windows, например: winget install ezwinports.make
+# (или choco install make, scoop install make).
+# Makefile не называется Makefile, поэтому всегда запускайте так, из папки проекта:
+#
+#   make -f Makefile.win help
+#   make -f Makefile.win apk
+#   make -f Makefile.win github-release VERSION=1.0.1
+#
+# Вся логика лежит в scripts\release-win.ps1. Сборка APK идёт через scripts\build-apk.ps1.
+# Предварительно: JDK 21, Node.js, git; для релиза ещё GitHub CLI (winget install --id GitHub.cli, gh auth login).
+
+# cmd.exe, чтобы не зависеть от sh в PATH и от кавычек PowerShell.
+SHELL := cmd.exe
+.SHELLFLAGS := /C
+.DEFAULT_GOAL := help
+
+# Ветка, с которой разрешён релиз.
+RELEASE_BRANCH ?= main
+# VERSION: новая версия для bump и github-release.  CODE: свой versionCode для bump.
+VERSION ?=
+CODE ?=
+# NOTES: путь к своему md-файлу с заметками.  CONFIRM=yes: реально публиковать.  SKIP_CHECK=1: без тестов.
+NOTES ?=
+CONFIRM ?=
+SKIP_CHECK ?=
+
+PS = powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\release-win.ps1
+
+.PHONY: help key version bump check apk apk-install release dist verify install \
+	tag notes github-status publish github-release clean
+
+help:
+	@$(PS) help
+
+# --- ключ и версия ---
+
+key:
+	@$(PS) key
+
+version:
+	@$(PS) version
+
+bump:
+	@$(PS) bump -Version "$(VERSION)" -Code "$(CODE)"
+
+# --- сборка APK ---
+
+check:
+	@$(PS) check
+
+# Release APK, apk\gainly-<версия>-release.apk (подпись из keystore\, иначе debug).
+apk:
+	@$(PS) apk
+
+# Собрать и сразу поставить на телефон по кабелю.
+apk-install:
+	@$(PS) apk-install
+
+# Подписанный APK + SHA-256 + заметки в apk\ (без подписи release не соберётся).
+release:
+	@$(PS) release -Notes "$(NOTES)"
+
+dist:
+	@$(PS) dist -Notes "$(NOTES)"
+
+verify:
+	@$(PS) verify
+
+install:
+	@$(PS) install
+
+# --- GitHub ---
+
+tag:
+	@$(PS) tag
+
+notes:
+	@$(PS) notes -Notes "$(NOTES)"
+
+github-status:
+	@$(PS) status
+
+# Проверка готовности; с CONFIRM=yes отправляет тег и создаёт релиз.
+publish:
+	@$(PS) publish -Branch "$(RELEASE_BRANCH)" -Confirm "$(CONFIRM)"
+
+# Полный цикл: версия, проверки, APK, коммит, тег, push, gh release create.
+github-release:
+	@$(PS) github-release -Version "$(VERSION)" -Branch "$(RELEASE_BRANCH)" -Notes "$(NOTES)" -SkipCheck "$(SKIP_CHECK)"
+
+clean:
+	@$(PS) clean

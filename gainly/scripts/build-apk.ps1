@@ -1,4 +1,4 @@
-# Собирает автономный release-APK Gainly на Windows 11.
+﻿# Собирает автономный release-APK Gainly на Windows 11.
 # JS зашит внутрь, подпись есть, arm64 на месте.
 # Результат: apk\gainly-<версия>-release.apk
 #
@@ -47,8 +47,8 @@ function Ensure-Node {
   $env:PATH = "$dest;$env:PATH"
 }
 
-function Test-JdkHome([string]$Home) {
-  return [bool]($Home -and (Test-Path (Join-Path $Home 'bin\java.exe')))
+function Test-JdkHome([string]$Dir) {
+  return [bool]($Dir -and (Test-Path (Join-Path $Dir 'bin\java.exe')))
 }
 
 function Find-Java {
@@ -84,6 +84,33 @@ function Ensure-CxxDir {
     }
   }
   throw 'Не удалось создать C:\gcxx или C:\Users\Public\gcxx. Создайте одну из этих папок и повторите сборку.'
+}
+
+# ninja 1.10 из CMake SDK не открывает пути длиннее 260 символов даже при LongPathsEnabled, а объектные файлы
+# codegen (gesture-handler и др.) туда не помещаются. Gradle получает копию того же CMake с ninja 1.12+.
+$CmakeVer = '3.22.1'
+$NinjaVer = '1.13.2'
+function Ensure-LongPathCmake {
+  $dest = Join-Path $Root ".tools\cmake-$CmakeVer-ninja-$NinjaVer"
+  if (Test-Path (Join-Path $dest 'bin\ninja.exe')) { return $dest }
+  $sdkCmake = Join-Path $AndroidHome "cmake\$CmakeVer"
+  if (-not (Test-Path (Join-Path $sdkCmake 'bin\cmake.exe'))) {
+    throw "В Android SDK нет cmake $CmakeVer ($sdkCmake). Поставьте пакет cmake;$CmakeVer через Android Studio или sdkmanager."
+  }
+  Write-Log "готовлю CMake $CmakeVer с ninja $NinjaVer в .tools"
+  $tmp = Join-Path $env:TEMP ("gainly-ninja-" + [guid]::NewGuid().ToString('n'))
+  New-Item -ItemType Directory -Path $tmp | Out-Null
+  $zip = Join-Path $tmp 'ninja.zip'
+  Invoke-WebRequest -Uri "https://github.com/ninja-build/ninja/releases/download/v$NinjaVer/ninja-win.zip" -OutFile $zip -UseBasicParsing
+  Expand-Archive -Path $zip -DestinationPath $tmp -Force
+  $staging = "$dest.part"
+  if (Test-Path $staging) { Remove-Item $staging -Recurse -Force }
+  Copy-Item $sdkCmake $staging -Recurse
+  Copy-Item (Join-Path $tmp 'ninja.exe') (Join-Path $staging 'bin\ninja.exe') -Force
+  Remove-Item $tmp -Recurse -Force
+  if (Test-Path $dest) { Remove-Item $dest -Recurse -Force }
+  Move-Item $staging $dest
+  return $dest
 }
 
 function Invoke-SdkManager([string[]]$SdkArgs) {
@@ -164,9 +191,13 @@ Invoke-SdkManager @(
   'platform-tools',
   "platforms;android-$CompileSdk",
   "build-tools;$BuildTools",
-  "ndk;$NdkVer"
+  "ndk;$NdkVer",
+  "cmake;$CmakeVer"
 )
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+$CmakeDir = Ensure-LongPathCmake
+Write-Log "CMake для Gradle: $CmakeDir"
 
 $longPaths = Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name LongPathsEnabled -ErrorAction SilentlyContinue
 if (-not $longPaths -or $longPaths.LongPathsEnabled -ne 1) {
@@ -198,9 +229,14 @@ $gradleText = Get-Content $gradleFile -Raw
 if ($gradleText -notmatch 'gainlyShortCxx') {
   throw "prebuild не вставил короткий путь C++ в android\app\build.gradle. Плагин plugins\withShortCxxPath.js должен отработать на Windows."
 }
+$rootGradleText = Get-Content (Join-Path $Root 'android\build.gradle') -Raw
+if ($rootGradleText -notmatch 'gainlyShortCxxLibs') {
+  throw "prebuild не вставил короткий путь C++ для библиотек в android\build.gradle. Плагин plugins\withShortCxxPath.js должен отработать на Windows."
+}
 
 $sdkForward = $AndroidHome -replace '\\', '/'
-[System.IO.File]::WriteAllText((Join-Path $Root 'android\local.properties'), "sdk.dir=$sdkForward`n")
+$cmakeForward = $CmakeDir -replace '\\', '/'
+[System.IO.File]::WriteAllText((Join-Path $Root 'android\local.properties'), "sdk.dir=$sdkForward`ncmake.dir=$cmakeForward`n")
 
 $Abis = if ($env:GAINLY_ABIS) { $env:GAINLY_ABIS } else { 'arm64-v8a,armeabi-v7a' }
 $Minify = if ($env:GAINLY_MINIFY -eq '1' -or $env:GAINLY_MINIFY -eq 'true') { 'true' } else { 'false' }
