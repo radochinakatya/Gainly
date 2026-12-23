@@ -304,7 +304,7 @@ $sdkForward = $AndroidHome -replace '\\', '/'
 $cmakeForward = $CmakeDir -replace '\\', '/'
 [System.IO.File]::WriteAllText((Join-Path $Root 'android\local.properties'), "sdk.dir=$sdkForward`ncmake.dir=$cmakeForward`n")
 
-$Abis = if ($env:GAINLY_ABIS) { $env:GAINLY_ABIS } else { 'arm64-v8a,armeabi-v7a' }
+$Abis = if ($env:GAINLY_ABIS) { $env:GAINLY_ABIS } else { 'arm64-v8a,armeabi-v7a,x86_64' }
 $Minify = if ($env:GAINLY_MINIFY -eq '1' -or $env:GAINLY_MINIFY -eq 'true') { 'true' } else { 'false' }
 
 Write-Log "Gradle assembleRelease (ABI: $Abis, minify: $Minify, режим: $(if ($Clean) { 'чистая сборка, без daemon' } else { 'инкрементальная, daemon' }))"
