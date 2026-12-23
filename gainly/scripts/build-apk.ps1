@@ -4,15 +4,45 @@
 #
 #   powershell -ExecutionPolicy Bypass -File scripts\build-apk.ps1
 #   powershell -ExecutionPolicy Bypass -File scripts\build-apk.ps1 --install
+#   powershell -ExecutionPolicy Bypass -File scripts\build-apk.ps1 --clean
+#
+# По умолчанию сборка инкрементальная:
+#   - npm ci запускается, только если изменились package.json или package-lock.json;
+#   - expo prebuild --clean запускается, только если изменились app.json, plugins, assets, конфиги модулей
+#     или зависимости (иначе android\ и android\app\build сохраняются, и Gradle не собирает C++ заново);
+#   - Gradle работает через daemon с кешем сборки.
+# --clean: переустановить node_modules, пересоздать android\ и собрать без daemon (как раньше).
 #
 # Переменные те же, что у scripts/build-apk.sh:
 #   GAINLY_ABIS, GAINLY_MINIFY, GAINLY_JAVA_HOME, ANDROID_HOME
+# Для быстрой сборки на свой телефон: $env:GAINLY_ABIS = 'arm64-v8a'
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
 $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
 $Install = $args -contains '--install'
+$Clean = $args -contains '--clean'
+
+# SHA-256 по списку файлов (путь + содержимое) и дополнительной строке.
+function Get-InputsHash([string[]]$Files, [string]$Salt = '') {
+  $sb = New-Object System.Text.StringBuilder
+  [void]$sb.Append($Salt).Append("`n")
+  foreach ($f in ($Files | Sort-Object -Unique)) {
+    if (Test-Path -LiteralPath $f -PathType Leaf) {
+      $rel = $f.Substring($Root.Length)
+      [void]$sb.Append($rel).Append(':').Append((Get-FileHash -LiteralPath $f -Algorithm SHA256).Hash).Append("`n")
+    }
+  }
+  $sha = [System.Security.Cryptography.SHA256]::Create()
+  $bytes = [System.Text.Encoding]::UTF8.GetBytes($sb.ToString())
+  return ([BitConverter]::ToString($sha.ComputeHash($bytes)) -replace '-', '')
+}
+
+function Read-StampFile([string]$Path) {
+  if (Test-Path -LiteralPath $Path) { return (Get-Content -LiteralPath $Path -Raw).Trim() }
+  return ''
+}
 
 function Write-Log([string]$Message) {
   Write-Host ""
@@ -134,13 +164,21 @@ Write-Log "java ($JavaHome)"
 & java -version
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-Write-Log "npm ci"
-if (Test-Path (Join-Path $Root 'package-lock.json')) {
-  npm ci --no-audit --no-fund
+$lockFile = Join-Path $Root 'package-lock.json'
+$nodeStamp = Join-Path $Root 'node_modules\.gainly-deps.hash'
+$depsHash = Get-InputsHash @((Join-Path $Root 'package.json'), $lockFile)
+if (-not $Clean -and (Test-Path $lockFile) -and ((Read-StampFile $nodeStamp) -eq $depsHash)) {
+  Write-Log 'npm ci пропущен: package.json и package-lock.json не менялись (для переустановки: --clean)'
 } else {
-  npm install --no-audit --no-fund
+  Write-Log "npm ci"
+  if (Test-Path $lockFile) {
+    npm ci --no-audit --no-fund
+  } else {
+    npm install --no-audit --no-fund
+  }
+  Exit-IfFailed 'npm'
+  Set-Content -LiteralPath $nodeStamp -Value $depsHash -Encoding ascii
 }
-Exit-IfFailed 'npm'
 
 $tomlPath = Join-Path $Root 'node_modules\react-native\gradle\libs.versions.toml'
 $toml = Get-Content $tomlPath -Raw
@@ -212,17 +250,45 @@ $cxx = Ensure-CxxDir
 $env:GAINLY_CXX_ROOT = $cxx
 Write-Log "кэш CMake: $cxx"
 
-Write-Log 'чищу промежуточные файлы модуля шагов'
-foreach ($dir in @('modules\gainly-steps\android\build', 'modules\gainly-steps\android\.cxx')) {
-  $path = Join-Path $Root $dir
-  if (Test-Path $path) { Remove-Item $path -Recurse -Force }
+# Всё, от чего зависит содержимое android\ после prebuild. Исходники самих модулей (.kt, .ts) сюда не входят:
+# Gradle подхватывает их напрямую и пересобирает только изменённое.
+$prebuildFiles = @(
+  (Join-Path $Root 'app.json'),
+  (Join-Path $Root 'package.json'),
+  $lockFile
+)
+foreach ($dir in @('plugins', 'assets')) {
+  $p = Join-Path $Root $dir
+  if (Test-Path $p) { $prebuildFiles += @(Get-ChildItem $p -Recurse -File | ForEach-Object { $_.FullName }) }
 }
+$modulesDir = Join-Path $Root 'modules'
+if (Test-Path $modulesDir) {
+  foreach ($m in @(Get-ChildItem $modulesDir -Directory)) {
+    foreach ($rel in @('expo-module.config.json', 'package.json', 'android\build.gradle')) {
+      $prebuildFiles += Join-Path $m.FullName $rel
+    }
+  }
+}
+$prebuildHash = Get-InputsHash $prebuildFiles "cxx=$cxx"
+$prebuildStamp = Join-Path $Root 'android\.gainly-prebuild.hash'
+$androidReady = Test-Path (Join-Path $Root 'android\gradlew.bat')
 
-Write-Log 'expo prebuild'
-$env:EXPO_NO_TELEMETRY = '1'
-$env:CI = '1'
-npx expo prebuild --platform android --clean --no-install
-Exit-IfFailed 'expo prebuild'
+if (-not $Clean -and $androidReady -and ((Read-StampFile $prebuildStamp) -eq $prebuildHash)) {
+  Write-Log 'expo prebuild пропущен: нативная конфигурация не менялась, android\ сохранён (для пересоздания: --clean)'
+} else {
+  Write-Log 'чищу промежуточные файлы модуля шагов'
+  foreach ($dir in @('modules\gainly-steps\android\build', 'modules\gainly-steps\android\.cxx')) {
+    $path = Join-Path $Root $dir
+    if (Test-Path $path) { Remove-Item $path -Recurse -Force }
+  }
+
+  Write-Log 'expo prebuild'
+  $env:EXPO_NO_TELEMETRY = '1'
+  $env:CI = '1'
+  npx expo prebuild --platform android --clean --no-install
+  Exit-IfFailed 'expo prebuild'
+  Set-Content -LiteralPath $prebuildStamp -Value $prebuildHash -Encoding ascii
+}
 
 $gradleFile = Join-Path $Root 'android\app\build.gradle'
 $gradleText = Get-Content $gradleFile -Raw
@@ -241,10 +307,12 @@ $cmakeForward = $CmakeDir -replace '\\', '/'
 $Abis = if ($env:GAINLY_ABIS) { $env:GAINLY_ABIS } else { 'arm64-v8a,armeabi-v7a' }
 $Minify = if ($env:GAINLY_MINIFY -eq '1' -or $env:GAINLY_MINIFY -eq 'true') { 'true' } else { 'false' }
 
-Write-Log "Gradle assembleRelease (ABI: $Abis, minify: $Minify)"
+Write-Log "Gradle assembleRelease (ABI: $Abis, minify: $Minify, режим: $(if ($Clean) { 'чистая сборка, без daemon' } else { 'инкрементальная, daemon' }))"
+$gradleArgs = @(':app:assembleRelease', "-PreactNativeArchitectures=$Abis", "-Pandroid.enableMinifyInReleaseBuilds=$Minify")
+if ($Clean) { $gradleArgs = @('--no-daemon') + $gradleArgs }
 Push-Location (Join-Path $Root 'android')
 try {
-  & .\gradlew.bat --no-daemon ':app:assembleRelease' "-PreactNativeArchitectures=$Abis" "-Pandroid.enableMinifyInReleaseBuilds=$Minify"
+  & .\gradlew.bat @gradleArgs
   Exit-IfFailed 'gradlew'
 } finally {
   Pop-Location
