@@ -15,7 +15,8 @@
 #
 # Переменные те же, что у scripts/build-apk.sh:
 #   GAINLY_ABIS, GAINLY_MINIFY, GAINLY_JAVA_HOME, ANDROID_HOME
-# Для быстрой сборки на свой телефон: $env:GAINLY_ABIS = 'arm64-v8a'
+# По умолчанию: только arm64-v8a и R8 включён (маленький APK).
+# Для эмулятора: $env:GAINLY_ABIS = 'arm64-v8a,x86_64'. Если release с R8 падает на старте: $env:GAINLY_MINIFY = '0'
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
@@ -304,8 +305,8 @@ $sdkForward = $AndroidHome -replace '\\', '/'
 $cmakeForward = $CmakeDir -replace '\\', '/'
 [System.IO.File]::WriteAllText((Join-Path $Root 'android\local.properties'), "sdk.dir=$sdkForward`ncmake.dir=$cmakeForward`n")
 
-$Abis = if ($env:GAINLY_ABIS) { $env:GAINLY_ABIS } else { 'arm64-v8a,armeabi-v7a,x86_64' }
-$Minify = if ($env:GAINLY_MINIFY -eq '1' -or $env:GAINLY_MINIFY -eq 'true') { 'true' } else { 'false' }
+$Abis = if ($env:GAINLY_ABIS) { $env:GAINLY_ABIS } else { 'arm64-v8a' }
+$Minify = if ($env:GAINLY_MINIFY -eq '0' -or $env:GAINLY_MINIFY -eq 'false') { 'false' } else { 'true' }
 
 Write-Log "Gradle assembleRelease (ABI: $Abis, minify: $Minify, режим: $(if ($Clean) { 'чистая сборка, без daemon' } else { 'инкрементальная, daemon' }))"
 $gradleArgs = @(':app:assembleRelease', "-PreactNativeArchitectures=$Abis", "-Pandroid.enableMinifyInReleaseBuilds=$Minify")

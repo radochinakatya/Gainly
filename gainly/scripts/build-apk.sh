@@ -6,8 +6,8 @@
 #   bash scripts/build-apk.sh --install     # ещё и ставит на подключённый телефон
 #
 # Переменные:
-#   GAINLY_ABIS=arm64-v8a,armeabi-v7a   какие процессоры класть в APK (по умолчанию оба ARM)
-#   GAINLY_MINIFY=1                     включить R8 (по умолчанию выключен: release с R8 часто умирает на старте)
+#   GAINLY_ABIS=arm64-v8a,armeabi-v7a   какие процессоры класть в APK (по умолчанию только arm64-v8a; x86_64 нужен лишь эмулятору)
+#   GAINLY_MINIFY=0                     выключить R8 (по умолчанию включён: резко уменьшает dex; если release падает на старте, соберите с 0)
 #   GAINLY_JAVA_HOME=/usr/lib/jvm/...   какой JDK использовать
 #   ANDROID_HOME=...                    уже установленный Android SDK
 set -euo pipefail
@@ -156,12 +156,12 @@ npx expo prebuild --platform android --clean --no-install
 
 printf 'sdk.dir=%s\n' "$ANDROID_HOME" > android/local.properties
 
-ABIS="${GAINLY_ABIS:-arm64-v8a,armeabi-v7a,x86_64}"
-MINIFY="${GAINLY_MINIFY:-false}"
-if [[ "$MINIFY" == "1" || "$MINIFY" == "true" ]]; then
-  MINIFY=true
-else
+ABIS="${GAINLY_ABIS:-arm64-v8a}"
+MINIFY="${GAINLY_MINIFY:-true}"
+if [[ "$MINIFY" == "0" || "$MINIFY" == "false" ]]; then
   MINIFY=false
+else
+  MINIFY=true
 fi
 
 log "Gradle assembleRelease (ABI: $ABIS, minify: $MINIFY)"

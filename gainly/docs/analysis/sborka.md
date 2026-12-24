@@ -29,7 +29,7 @@ powershell -ExecutionPolicy Bypass -File scripts\build-apk.ps1
 5. Ставит Android SDK, если `ANDROID_HOME` не задан. На Linux это `$HOME/.gainly/android-sdk`, на Windows — уже стоящий `%LOCALAPPDATA%\Android\Sdk`, иначе `%USERPROFILE%\.gainly\android-sdk`. Качает command-line tools под свою ОС, platform, build-tools, NDK и platform-tools. Лицензии принимаются через `sdkmanager --licenses`.
 6. Удаляет `modules/gainly-steps/android/build`. Эти промежуточные файлы были закоммичены и могут подмешаться в инкрементальную сборку.
 7. Запускает `CI=1 npx expo prebuild --platform android --clean --no-install` и пишет `android/local.properties`.
-8. Собирает `:app:assembleRelease` без демона Gradle. По умолчанию ABI `arm64-v8a,armeabi-v7a` и R8 выключен.
+8. Собирает `:app:assembleRelease` без демона Gradle. По умолчанию ABI только `arm64-v8a` и R8 включён.
 9. Прогоняет `node scripts/verify-apk.mjs` и копирует результат в `apk/gainly-<версия>-release.apk`. Каталог `apk/` в git не входит. На Windows перед этим создаёт короткий каталог для CMake и вызывает `gradlew.bat`.
 
 Поставить на подключённый телефон и открыть:
@@ -88,8 +88,8 @@ eas build -p android --profile preview
 
 | Переменная | По умолчанию | Зачем |
 | --- | --- | --- |
-| `GAINLY_ABIS` | `arm64-v8a,armeabi-v7a` | Процессоры внутри APK. Для эмулятора x86_64 добавьте его в список |
-| `GAINLY_MINIFY` | выключен | `1` включает R8 |
+| `GAINLY_ABIS` | `arm64-v8a` | Процессоры внутри APK. Для старых 32-битных телефонов добавьте `armeabi-v7a`, для эмулятора `x86_64` |
+| `GAINLY_MINIFY` | включён | `0` выключает R8, если release падает на старте |
 | `GAINLY_JAVA_HOME` | JDK 21, иначе 17 | Какой `java` видит Gradle |
 | `ANDROID_HOME` | Linux: `$HOME/.gainly/android-sdk`. Windows: `%LOCALAPPDATA%\Android\Sdk`, если Android Studio его уже поставила, иначе `%USERPROFILE%\.gainly\android-sdk` | Куда ставить или откуда брать SDK |
 | `GAINLY_CXX_ROOT` | `C:/gcxx`, если папку создать нельзя — `C:/Users/Public/gcxx` | Только Windows: короткий каталог для CMake/ninja. Плагин `plugins/withShortCxxPath.js` подставляет его в `build.gradle` |
