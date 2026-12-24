@@ -156,7 +156,7 @@ npx expo prebuild --platform android --clean --no-install
 
 printf 'sdk.dir=%s\n' "$ANDROID_HOME" > android/local.properties
 
-ABIS="${GAINLY_ABIS:-arm64-v8a,armeabi-v7a}"
+ABIS="${GAINLY_ABIS:-arm64-v8a,armeabi-v7a,x86_64}"
 MINIFY="${GAINLY_MINIFY:-false}"
 if [[ "$MINIFY" == "1" || "$MINIFY" == "true" ]]; then
   MINIFY=true
