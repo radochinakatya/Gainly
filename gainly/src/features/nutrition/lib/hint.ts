@@ -26,7 +26,8 @@ function maxPortion(item: FoodItem): number {
 const roundUp = (g: number) => (g <= 100 ? Math.ceil(g / 10) * 10 : Math.ceil(g / 25) * 25);
 
 /**
- * «Добери 28 г белка: творог 5%, 175 г». Выбираем продукт, порция которого реально съедобна (по типу продукта)
+ * «Добери 28 г белка: творог 5% (175 г)». Граммы порции стоят в скобках, чтобы их не путать с граммами белка.
+ * Выбираем продукт, порция которого реально съедобна (по типу продукта)
  * и закрывает недобор с минимумом калорий; привычные продукты из недавних предпочитаем. Если ни один не закрывает всё,
  * предлагаем лучший вариант и честно пишем, сколько белка он даст.
  */
@@ -50,6 +51,6 @@ export function proteinHint(missingProtein: number, remainingKcal: number, candi
   const cost = (o: Option) => o.kcal / Math.max(o.protein, 1) * (1 + Math.min(o.rank, 20) * 0.01) - (o.rank < 5 ? 0.3 : 0);
   const best = pool.reduce((a, b) => (cost(b) < cost(a) ? b : a));
   const gives = Math.round(best.protein);
-  const tail = best.covers ? '' : `, это ещё ≈ ${gives} г`;
-  return { item: best.item, grams: best.grams, text: `Добери ${need} г белка: ${lowerFirst(best.item.name)}, ${best.grams} г${tail}` };
+  const tail = best.covers ? '' : `, это ещё ≈ ${gives} г белка`;
+  return { item: best.item, grams: best.grams, text: `Добери ${need} г белка: ${lowerFirst(best.item.name)} (${best.grams} г)${tail}` };
 }

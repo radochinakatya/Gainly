@@ -4,7 +4,7 @@ import { addDays, diffDays, today, weekDays } from '../../shared/lib/dates';
 import { totalOf } from '../../shared/lib/macros';
 import { activityStreak, isDone, isScheduled, STEPS_ID, WATER_ID } from '../habits/lib/habits';
 import { builtinHabits, logsBetween, userHabits } from '../habits/repo';
-import { allProducts, entriesBetween, entriesForDay, productItem, recentItems } from '../nutrition/repo';
+import { entriesBetween, entriesForDay, findProductByName, productItem, recentItems } from '../nutrition/repo';
 import { proteinHint, type ProteinHint } from '../nutrition/lib/hint';
 import { mealByHour, type FoodItem } from '../nutrition/types';
 import { getProfile, normFor } from '../profile/repo';
@@ -40,8 +40,7 @@ const FALLBACK_HINT = ['Творог 5%', 'Йогурт греческий 2%', 
 
 export async function hintCandidates(): Promise<FoodItem[]> {
   const recent = (await recentItems(undefined, 20)).items;
-  const all = await allProducts();
-  const base = FALLBACK_HINT.map((n) => all.find((p) => p.name === n)).filter((p): p is NonNullable<typeof p> => !!p).map(productItem);
+  const base = (await Promise.all(FALLBACK_HINT.map((n) => findProductByName(n)))).filter((p): p is NonNullable<typeof p> => !!p).map(productItem);
   return [...recent, ...base];
 }
 

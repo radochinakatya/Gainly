@@ -24,7 +24,7 @@ beforeEach(() => {
 });
 afterAll(() => setStepsNative(undefined));
 
-describe('Samsung Health (Samsung Health Data SDK)', () => {
+describe('Samsung Health (шаги через Health Connect)', () => {
   it('без собственной сборки (Expo Go) — понятный статус и отказ', async () => {
     setStepsNative(null);
     expect(await samsungStatus()).toBe('no-module');
@@ -34,10 +34,9 @@ describe('Samsung Health (Samsung Health Data SDK)', () => {
   });
 
   it.each([
-    ['no-sdk', /samsung-health-data-api\.aar/],
     ['not-installed', /не установлен/],
-    ['old-version', /6\.30\.2/],
-    ['disabled', /отключён/],
+    ['no-health-connect', /Health Connect/],
+    ['health-connect-update', /обновить/],
   ] as const)('статус «%s» объясняет, что делать', async (status, re) => {
     setStepsNative(fake({ samsungStatus: async () => status }));
     const r = await connectSamsung();
@@ -70,11 +69,11 @@ describe('Samsung Health (Samsung Health Data SDK)', () => {
     expect(end - start).toBeGreaterThanOrEqual(23 * 3600_000);
   });
 
-  it('отказ в разрешении: источник не включается, подсказка про режим разработчика', async () => {
+  it('отказ в разрешении: источник не включается', async () => {
     setStepsNative(fake({ samsungRequestPermission: async () => false }));
     const r = await connectSamsung();
     expect(r.ok).toBe(false);
-    expect(r.message).toMatch(/Режим разработчика/);
+    expect(r.message).toMatch(/Разрешение на шаги/);
     expect(await getStepsSource()).toBe('manual');
     expect(await syncSteps()).toBe(false);
   });

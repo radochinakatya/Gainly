@@ -7,8 +7,8 @@ import { STEPS_ID } from '../habits/lib/habits';
 import { setValue } from '../habits/repo';
 
 /**
- * Шаги без Health Connect. Два источника:
- *  - Samsung Health: через Samsung Health Data SDK, приложение просит разрешение у Samsung Health;
+ * Шаги. Два источника:
+ *  - Samsung Health: шаги, которые Samsung Health пишет в Health Connect. Приложение просит только чтение шагов;
  *  - шагомер телефона: системный датчик шагов, считает и тогда, когда Samsung Health не установлен.
  * Если ни то ни другое не подключено, шаги вносятся вручную.
  */
@@ -62,18 +62,17 @@ export async function samsungStatus(): Promise<SamsungStatus> {
 export const SAMSUNG_TEXT: Record<SamsungStatus, string> = {
   'no-module': 'Нужна собственная сборка Gainly (dev build или APK). В Expo Go доступа к Samsung Health нет.',
   unsupported: 'Samsung Health есть только на Android.',
-  'no-sdk': 'В сборку не добавлен Samsung Health Data SDK. Положи файл samsung-health-data-api.aar в modules/gainly-steps/android/libs и пересобери приложение.',
   'not-installed': 'Samsung Health не установлен. Установи его из Galaxy Store или Google Play.',
-  'old-version': 'Версия Samsung Health устарела. Нужна 6.30.2 или новее: обнови приложение.',
-  disabled: 'Samsung Health отключён. Включи его в настройках телефона (Приложения → Samsung Health).',
-  ready: 'Samsung Health найден. Нажми «Подключить», и он спросит разрешение на шаги.',
+  'no-health-connect': 'На этом телефоне нет Health Connect. На Android 14 он уже в системе. На более старой версии установи Health Connect из Google Play.',
+  'health-connect-update': 'Health Connect нужно обновить. Открой Google Play, обнови Health Connect и вернись сюда.',
+  ready: 'Нажми «Подключить»: откроется окно доступа, Gainly запросит только шаги.',
   granted: 'Подключено: шаги берутся из Samsung Health.',
-  error: 'Samsung Health не ответил. Включи в нём режим разработчика (Настройки → О Samsung Health, 10 нажатий на версию) и повтори.',
+  error: 'Health Connect не ответил. Открой Samsung Health → Настройки → Health Connect, разреши передачу шагов и повтори.',
 };
 
 export type ConnectResult = { ok: boolean; message: string };
 
-/** Просит разрешение у Samsung Health (его собственное окно) и включает источник. */
+/** Просит у Health Connect разрешение читать только шаги и включает источник Samsung Health. */
 export async function connectSamsung(): Promise<ConnectResult> {
   const status = await samsungStatus();
   if (status !== 'ready' && status !== 'granted') return { ok: false, message: SAMSUNG_TEXT[status] };
@@ -85,7 +84,7 @@ export async function connectSamsung(): Promise<ConnectResult> {
     granted = false;
   }
   if (!granted) {
-    return { ok: false, message: 'Разрешение не получено. Samsung Health не отдаёт шаги, пока в нём не включён режим разработчика (Настройки → О Samsung Health → 10 нажатий на версию → «Режим разработчика (Samsung Health Data SDK)» → «Режим разработчика для чтения данных»).' };
+    return { ok: false, message: 'Разрешение на шаги не выдано. Без него Gainly не видит шаги из Samsung Health. Разрешить можно снова кнопкой «Подключить».' };
   }
   await setStepsSource('samsung');
   await syncSteps();

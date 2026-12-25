@@ -1,6 +1,6 @@
 import { requireOptionalNativeModule } from 'expo';
 
-export type SamsungNativeStatus = 'no-sdk' | 'not-installed' | 'old-version' | 'disabled' | 'ready' | 'granted' | 'error';
+export type SamsungNativeStatus = 'not-installed' | 'no-health-connect' | 'health-connect-update' | 'ready' | 'granted' | 'error';
 
 export type StepsNative = {
   samsungStatus(): Promise<SamsungNativeStatus>;

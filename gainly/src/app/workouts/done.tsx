@@ -32,7 +32,7 @@ export default function WorkoutDone() {
     const before = all.filter((x) => x.id !== w.id && x.startedAt < w.startedAt);
     const records = detectRecords(before, w.sets);
     const minutes = w.finishedAt ? Math.max(1, Math.round((new Date(w.finishedAt).getTime() - new Date(w.startedAt).getTime()) / 60_000)) : 0;
-    const ton = tonnage(w.sets);
+    const ton = tonnage(w.sets.filter((s) => !s.warmup));
     // finishedWorkouts отдаёт новые сверху: первая подходящая и есть прошлая такая же тренировка
     const prevSame = before.find((x) => (w.planDayId ? x.planDayId === w.planDayId : x.title === w.title));
     const prevTon = prevSame ? tonnage(prevSame.sets) : 0;
@@ -72,7 +72,7 @@ export default function WorkoutDone() {
         {[
           [String(stats.minutes), 'минут'],
           [`${formatNumber(Math.round(stats.ton / 100) / 10, 1)} т`, 'тоннаж'],
-          [String(w.sets.length), plural(w.sets.length, ['подход', 'подхода', 'подходов'])],
+          [String(w.sets.filter((s) => !s.warmup).length), plural(w.sets.filter((s) => !s.warmup).length, ['подход', 'подхода', 'подходов'])],
         ].map(([v, l]) => (
           <View key={l} style={styles.stat}>
             <Text variant="h3">{v}</Text>

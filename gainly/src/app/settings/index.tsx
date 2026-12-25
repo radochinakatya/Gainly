@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { BarbellIcon, BellIcon, CaretRightIcon, CheckIcon, DownloadSimpleIcon, FootprintsIcon, TimerIcon, UserIcon } from 'phosphor-react-native';
+import { ArrowClockwiseIcon, BarbellIcon, BellIcon, CaretRightIcon, CheckIcon, DownloadSimpleIcon, FootprintsIcon, TimerIcon, UserIcon } from 'phosphor-react-native';
 import { loadHabits } from '../../features/habits/data';
 import { NormShiftCard } from '../../features/profile/components/NormShiftCard';
 import { LifestyleFields } from '../../features/profile/components/LifestyleFields';
@@ -17,7 +17,7 @@ import { syncReminders } from '../../shared/lib/notifications';
 import { colors, radius, space } from '../../shared/theme/tokens';
 import { BottomSheet } from '../../shared/ui/BottomSheet/BottomSheet';
 import { Button } from '../../shared/ui/Button';
-import { IconTile } from '../../shared/ui/Blocks/blocks';
+import { IconTile, QueryError } from '../../shared/ui/Blocks/blocks';
 import { Chip, Segmented, Switch } from '../../shared/ui/controls/controls';
 import { NumberField, TextField } from '../../shared/ui/fields/TextField';
 import { Header, Page } from '../../shared/ui/Page/Page';
@@ -29,13 +29,15 @@ const GOALS: Goal[] = ['cut', 'maintain', 'recomp', 'bulk'];
 /** 5.3 Профиль и настройки. */
 export default function Settings() {
   const { manual } = useLocalSearchParams<{ manual?: string }>();
-  const { data } = useQuery(async () => {
+  const { data, error, reload } = useQuery(async () => {
     const [profile, weight, rest, app, habits] = await Promise.all([getProfile(), latestWeight(), getRestSettings(), getAppSettings(), loadHabits()]);
     return { profile, weight, rest, app, habits };
   });
   const [sheet, setSheet] = useState<null | 'profile' | 'activity' | 'manual'>(manual === '1' ? 'manual' : null);
+  const [normOpen, setNormOpen] = useState(false);
   const toast = useToast((s) => s.show);
 
+  if (error && !data?.profile) return <QueryError message={error} onRetry={reload} />;
   if (!data?.profile) return <Page header={<Header title="Профиль" />}>{null}</Page>;
   const { profile, rest, app, habits } = data;
   const weight = data.weight ?? 60;
@@ -129,27 +131,36 @@ export default function Settings() {
             </Text>
           )}
         </View>
-        <View style={{ flexDirection: 'row', gap: space.xs }}>
-          {(
-            [
-              ['Белки', norm.protein],
-              ['Жиры', norm.fat],
-              ['Углеводы', norm.carbs],
-            ] as const
-          ).map(([l, v]) => (
-            <View key={l} style={styles.macro}>
-              <Text variant="caption" color="accentInk" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
-                {l}
-              </Text>
-              <Text variant="bodyStrong" style={{ fontFamily: 'Manrope_700Bold' }}>
-                {v} г
-              </Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={normOpen ? 'Скрыть белки, жиры и углеводы' : 'Показать белки, жиры и углеводы'} onPress={() => setNormOpen((v) => !v)}>
+          <Text variant="captionStrong" color="accentInk">
+            {normOpen ? 'Скрыть БЖУ' : 'Белки, жиры и клетчатка'}
+          </Text>
+        </Pressable>
+        {normOpen ? (
+          <>
+            <View style={{ flexDirection: 'row', gap: space.xs }}>
+              {(
+                [
+                  ['Белки', norm.protein],
+                  ['Жиры', norm.fat],
+                  ['Углеводы', norm.carbs],
+                ] as const
+              ).map(([l, v]) => (
+                <View key={l} style={styles.macro}>
+                  <Text variant="caption" color="accentInk" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+                    {l}
+                  </Text>
+                  <Text variant="bodyStrong" style={{ fontFamily: 'Manrope_700Bold' }}>
+                    {v} г
+                  </Text>
+                </View>
+              ))}
             </View>
-          ))}
-        </View>
-        <Text variant="caption" color="accentInk">
-          Клетчатка: от <Text variant="captionStrong">{fiberNorm(norm.kcal)} г</Text> в день, 14 г на каждые 1 000 ккал
-        </Text>
+            <Text variant="caption" color="accentInk">
+              Клетчатка: от <Text variant="captionStrong">{fiberNorm(norm.kcal)} г</Text> в день, 14 г на каждые 1 000 ккал
+            </Text>
+          </>
+        ) : null}
         <View style={{ flexDirection: 'row', gap: space.xs }}>
           <Button label="Задать вручную" size="sm" onPress={() => setSheet('manual')} />
           {profile.normOverride ? <Button label="Вернуть расчёт" size="sm" variant="secondary" onPress={() => saveProfileRecalc({ ...profile, normOverride: undefined })} /> : null}
@@ -179,6 +190,8 @@ export default function Settings() {
           <Switch value={app.remindEvening} onChange={remind} label="Вечернее напоминание" />
         </View>
         <Row icon={DownloadSimpleIcon} bg={colors.waterSoft} title="Мои данные" sub={app.lastBackupAt ? `Резервная копия от ${formatDate(dayKey(new Date(app.lastBackupAt)))}` : 'Резервной копии ещё нет'} onPress={() => router.push('/settings/data')} />
+        <Row icon={ArrowClockwiseIcon} bg={colors.bodySoft} title="Обновление" sub="Проверить и поставить новый релиз с GitHub" onPress={() => router.push('/settings/update')} />
+        <Row icon={DownloadSimpleIcon} bg={colors.foodSoft} title="FatSecret" sub="Ключи поиска продуктов хранятся только на телефоне" onPress={() => router.push('/settings/fatsecret')} />
       </View>
 
       {sheet === 'profile' ? <ProfileSheet profile={profile} onClose={() => setSheet(null)} /> : null}

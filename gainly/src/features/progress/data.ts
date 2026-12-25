@@ -8,7 +8,7 @@ import { entriesBetween } from '../nutrition/repo';
 import { getProfile, normFor } from '../profile/repo';
 import { buildWeights } from '../workouts/data';
 import { detectRecords , planWeekIndex } from '../workouts/lib/training';
-import { finishedWorkouts, getActivePlan, listExercises } from '../workouts/repo';
+import { dayForDate, finishedWorkouts, getActivePlan, listExercises } from '../workouts/repo';
 import { latestOf, listMeasurements } from './repo';
 
 export type DayKcal = { date: DayKey; kcal: number; protein: number; has: boolean; future: boolean; isToday: boolean };
@@ -62,10 +62,10 @@ export async function loadWeek(date: DayKey = today()): Promise<WeekStats> {
   const counted = days.filter((d) => d.has && (!d.isToday || d.kcal >= norm.kcal * 0.9));
   const inNorm = counted.filter((d) => inCalorieNorm(d.kcal, norm.kcal)).length;
 
-  const planned = plan ? week.filter((_, i) => plan.days.some((x) => x.weekdays.includes(i))).length : 0;
-  const done = workouts.filter((w) => week.includes(w.date)).length;
-  const left = plan ? week.filter((d, i) => d >= date && plan.days.some((x) => x.weekdays.includes(i)) && !workouts.some((w) => w.date === d)) : [];
-  const nextDay = left[0] ? plan!.days.find((x) => x.weekdays.includes(week.indexOf(left[0])))! : undefined;
+  const planned = plan ? week.filter((d) => dayForDate(plan, d)).length : 0;
+  const done = workouts.filter((w) => week.includes(w.date) && w.kind !== 'log').length;
+  const left = plan ? week.filter((d) => d >= date && dayForDate(plan, d) && !workouts.some((w) => w.date === d && w.kind !== 'log')) : [];
+  const nextDay = left[0] ? dayForDate(plan!, left[0]) : undefined;
 
   const wData = buildWeights(workouts, exercises, date, 4);
   const stepsOf = (ds: DayKey[]) => {

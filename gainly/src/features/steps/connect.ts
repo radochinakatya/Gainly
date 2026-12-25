@@ -14,7 +14,7 @@ export async function askAboutStepsOnce() {
   if (await getMeta<boolean>(ASKED, false)) return;
   if ((await getStepsSource()) !== 'manual') return;
   await setMeta(ASKED, true);
-  Alert.alert('Шаги', 'Подключи Samsung Health или шагомер телефона, и шаги будут подтягиваться сами. Android спросит разрешение.', [
+  Alert.alert('Шаги', 'Подключи Samsung Health или шагомер телефона, и шаги будут подтягиваться сами. Для Samsung Health откроется запрос только на шаги.', [
     { text: 'Позже', style: 'cancel' },
     { text: 'Подключить', onPress: openStepsScreen },
   ]);

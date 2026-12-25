@@ -4,8 +4,9 @@ import { getStore, setStore } from '../../shared/db/store';
 import type { PlanDay, TrainingPlan, Workout } from '../../shared/db/types';
 import { addDays, today, weekdayIndex } from '../../shared/lib/dates';
 import { buildExerciseData, buildWeights, loadWorkouts } from './data';
-import { activatePlan, emptyPlan, finishedWorkouts, getActivePlan, nextDay, saveWorkout } from './repo';
+import { activatePlan, emptyPlan, finishedWorkouts, getActivePlan, movePlanDate, nextDay, savePlan, saveWorkout, shiftWeekFrom, skipPlanDate, dayForDate } from './repo';
 import { buildSets, lastLine, useSession } from './session';
+import { hardStreak, nextTarget } from './lib/training';
 
 const ex = (id: string) => BASE_EXERCISES.find((e) => e.id === `ex-${id}`)!;
 const set = (id: string, weight: number, reps: number) => ({ exerciseId: `ex-${id}`, weight, reps, doneAt: '2026-10-29T12:00:00Z' });
@@ -21,22 +22,33 @@ beforeEach(async () => {
 });
 
 describe('подходы тренировки', () => {
+  const work = (sets: ReturnType<typeof buildSets>) => sets.filter((s) => !s.warmup);
   it('без истории берём стартовый вес из плана', () => {
-    const sets = buildSets({ item: { sets: 3, repsMin: 8, repsMax: 10, startWeight: 40 }, history: [], step: 2.5, deload: false });
+    const sets = work(buildSets({ item: { sets: 3, repsMin: 8, repsMax: 10, startWeight: 40 }, history: [], step: 2.5, deload: false }));
     expect(sets).toEqual([{ weight: 40, reps: 8, done: false }, { weight: 40, reps: 8, done: false }, { weight: 40, reps: 8, done: false }]);
   });
   it('закрыла верх диапазона — вес +шаг, повторы снова с нижней границы', () => {
     const history = [50, 50, 50].map((weight) => ({ weight, reps: 10 }));
-    const sets = buildSets({ item: { sets: 3, repsMin: 8, repsMax: 10 }, history, step: 2.5, deload: false });
+    const sets = work(buildSets({ item: { sets: 3, repsMin: 8, repsMax: 10 }, history, step: 2.5, deload: false }));
     expect(sets.map((s) => [s.weight, s.reps])).toEqual([[52.5, 8], [52.5, 8], [52.5, 8]]);
   });
   it('не закрыла — вес тот же, повторы как в прошлый раз', () => {
     const history = [{ weight: 50, reps: 9 }, { weight: 50, reps: 8 }, { weight: 50, reps: 8 }];
-    expect(buildSets({ item: { sets: 3, repsMin: 8, repsMax: 10 }, history, step: 2.5, deload: false }).map((s) => [s.weight, s.reps])).toEqual([[50, 9], [50, 8], [50, 8]]);
+    expect(work(buildSets({ item: { sets: 3, repsMin: 8, repsMax: 10 }, history, step: 2.5, deload: false })).map((s) => [s.weight, s.reps])).toEqual([[50, 9], [50, 8], [50, 8]]);
   });
   it('разгрузочная неделя: веса × 0,8 по шагу', () => {
     const history = [50, 50, 50].map((weight) => ({ weight, reps: 8 }));
-    expect(buildSets({ item: { sets: 3, repsMin: 8, repsMax: 8 }, history, step: 2.5, deload: true })[0].weight).toBe(42.5); // (50+2.5)*0.8 = 42
+    expect(work(buildSets({ item: { sets: 3, repsMin: 8, repsMax: 8 }, history, step: 2.5, deload: true }))[0].weight).toBe(42.5); // (50+2.5)*0.8 = 42
+  });
+  it('перед рабочими подходами есть разминка', () => {
+    const sets = buildSets({ item: { sets: 3, repsMin: 8, repsMax: 10, startWeight: 40 }, history: [], step: 2.5, deload: false });
+    expect(sets.some((s) => s.warmup)).toBe(true);
+    expect(sets.filter((s) => s.warmup).every((s) => s.weight < 40)).toBe(true);
+  });
+  it('свой вес: без килограммов, прогрессия по повторам', () => {
+    const history = [12, 12, 12].map((reps) => ({ weight: 0, reps }));
+    expect(nextTarget({ last: history, targetSets: 3, repsMax: 12, step: 0, track: 'reps' })).toMatchObject({ weight: 0, reps: 13, bumped: true });
+    expect(work(buildSets({ item: { sets: 3, repsMin: 8, repsMax: 12 }, history, step: 0, deload: false, track: 'reps' })).every((s) => s.weight === 0)).toBe(true);
   });
   it('«прошлый раз»', () => {
     expect(lastLine([{ weight: 40, reps: 10 }, { weight: 40, reps: 10 }, { weight: 40, reps: 9 }])).toBe('40 кг × 10, 10, 9');
@@ -55,6 +67,7 @@ describe('активная тренировка: ход сессии', () => {
     const s = useSession.getState();
     await s.start(d, p);
     expect(useSession.getState().session?.exercises).toHaveLength(2);
+    useSession.getState().skipWarmup();
 
     await s.completeSet();
     let cur = useSession.getState().session!;
@@ -70,6 +83,7 @@ describe('активная тренировка: ход сессии', () => {
     await useSession.getState().nextExercise();
     expect(useSession.getState().session!.exIdx).toBe(1);
     expect(useSession.getState().session!.rest?.kind).toBe('ex');
+    useSession.getState().skipWarmup();
     await useSession.getState().completeSet();
 
     const saved = await useSession.getState().finish();
@@ -86,6 +100,7 @@ describe('активная тренировка: ход сессии', () => {
 
   it('таймер: ±15 секунд и «Запомнить» сохраняет своё время упражнения', async () => {
     await useSession.getState().start(d, plan([d]));
+    useSession.getState().skipWarmup();
     await useSession.getState().completeSet();
     useSession.getState().adjustRest(15);
     expect(useSession.getState().session!.delta).toBe(15);
@@ -100,8 +115,31 @@ describe('активная тренировка: ход сессии', () => {
   it('вторая тренировка берёт веса с прогрессией от первой', async () => {
     await saveWorkout(w(addDays(today(), -7), [set('squat', 50, 8), set('squat', 50, 8)]));
     await useSession.getState().start(d, plan([d]));
-    expect(useSession.getState().session!.exercises[0].sets.map((x) => x.weight)).toEqual([52.5, 52.5]);
+    expect(useSession.getState().session!.exercises[0].sets.filter((x) => !x.warmup).map((x) => x.weight)).toEqual([52.5, 52.5]);
     expect(useSession.getState().session!.exercises[0].last).toBe('50 кг × 8, 8');
+  });
+
+  it('можно отменить подход, пропустить упражнение и вернуться назад', async () => {
+    await useSession.getState().start(d, plan([d]));
+    useSession.getState().skipWarmup();
+    await useSession.getState().completeSet();
+    expect(useSession.getState().session!.done).toHaveLength(1);
+    await useSession.getState().undoLastSet();
+    expect(useSession.getState().session!.done).toHaveLength(0);
+    expect(useSession.getState().session!.exercises[0].sets.find((s) => !s.warmup)?.done).toBe(false);
+    await useSession.getState().skipExercise();
+    expect(useSession.getState().session!.exIdx).toBe(1);
+    useSession.getState().prevExercise();
+    expect(useSession.getState().session!.exIdx).toBe(0);
+  });
+
+  it('две тяжёлые тренировки подряд держат прогрессию', async () => {
+    await saveWorkout(w(addDays(today(), -7), [set('squat', 50, 8), set('squat', 50, 8)], { feeling: 'hard' }));
+    await saveWorkout({ ...w(addDays(today(), -3), [set('squat', 50, 8), set('squat', 50, 8)], { feeling: 'hard' }), id: 'w-hard-2' });
+    expect(hardStreak(await finishedWorkouts())).toBe(2);
+    await useSession.getState().start(d, plan([d]));
+    expect(useSession.getState().session!.holdBump).toBe(true);
+    expect(useSession.getState().session!.exercises[0].sets.filter((x) => !x.warmup).map((x) => x.weight)).toEqual([50, 50]);
   });
 });
 
@@ -134,6 +172,21 @@ describe('экран «Тренировки»', () => {
     const d = await loadWorkouts();
     expect(d.today?.done?.id).toBe(`w-${today()}`);
     expect(d.doneThisWeek).toBe(1);
+  });
+
+  it('пропущенный день можно сдвинуть или закрыть без тренировки', async () => {
+    const mon = day('d1', [0], []);
+    const wed = day('d2', [2], []);
+    const p = plan([mon, wed], '2026-10-26T09:00:00.000Z');
+    await activatePlan(p);
+    const skipped = skipPlanDate(p, '2026-10-26');
+    expect(dayForDate(skipped, '2026-10-26')).toBeUndefined();
+    const moved = movePlanDate(p, '2026-10-26', '2026-10-27');
+    expect(dayForDate(moved, '2026-10-27')?.id).toBe('d1');
+    const shifted = shiftWeekFrom(p, '2026-10-26');
+    expect(dayForDate(shifted, '2026-10-26')).toBeUndefined();
+    expect(dayForDate(shifted, '2026-10-27')?.id).toBe('d1');
+    await savePlan(shifted);
   });
 
   it('активным остаётся один план', async () => {

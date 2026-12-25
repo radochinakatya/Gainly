@@ -17,10 +17,13 @@ import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
- * Шаги без Health Connect.
- *  - Samsung Health: через Samsung Health Data SDK (см. SamsungHealthBridge в src/sdk или src/stub).
+ * Шаги.
+ *  - Samsung Health: шаги, которые Samsung Health пишет в Health Connect (см. SamsungHealthBridge).
  *  - Шагомер телефона: системный датчик TYPE_STEP_COUNTER (счётчик с момента перезагрузки).
  */
 class GainlyStepsModule : Module() {
@@ -30,17 +33,37 @@ class GainlyStepsModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("GainlySteps")
 
-    // ----- Samsung Health -----
+    // ----- Samsung Health через Health Connect -----
 
-    /** no-sdk | not-installed | old-version | disabled | ready | granted | error */
+    /** not-installed | no-health-connect | health-connect-update | ready | granted | error */
     AsyncFunction("samsungStatus") Coroutine { ->
       SamsungHealthBridge.status(context)
     }
 
-    /** Показывает окно разрешения Samsung Health. Возвращает true, если шаги разрешено читать. */
+    /** Показывает окно Health Connect. Возвращает true, если разрешено читать только шаги. */
     AsyncFunction("samsungRequestPermission") Coroutine { ->
       val activity = appContext.currentActivity ?: throw CodedException("E_NO_ACTIVITY", "Нет активного экрана для окна разрешения", null)
-      SamsungHealthBridge.requestPermission(context, activity)
+      if (SamsungHealthBridge.status(context) == "granted") {
+        true
+      } else {
+        val wait = CompletableDeferred<Boolean>()
+        SamsungHealthBridge.pending = wait
+        withContext(Dispatchers.Main) {
+          @Suppress("DEPRECATION")
+          activity.startActivityForResult(SamsungHealthBridge.permissionIntent(context), SamsungHealthBridge.REQUEST)
+        }
+        try {
+          wait.await()
+        } finally {
+          if (SamsungHealthBridge.pending === wait) SamsungHealthBridge.pending = null
+        }
+      }
+    }
+
+    OnActivityResult { _, payload ->
+      if (payload.requestCode == SamsungHealthBridge.REQUEST) {
+        SamsungHealthBridge.pending?.complete(SamsungHealthBridge.grantedFrom(payload.resultCode, payload.data))
+      }
     }
 
     /** Сумма шагов за период (миллисекунды, локальное время устройства). */

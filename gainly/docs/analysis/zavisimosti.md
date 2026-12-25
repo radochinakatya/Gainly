@@ -94,7 +94,7 @@ $env:GAINLY_CXX_ROOT = 'C:/gcxx'
 | Что | Зачем | Если не ставить |
 | --- | --- | --- |
 | Свой release-ключ, `gainly/keystore/keystore.properties` | Одинаковая подпись для обновлений и для Play | Скрипт подпишет debug-ключом шаблона Expo. Пакет ставится на телефон. Обновление поверх с другой машины не встанет, в Play такой ключ не годится |
-| `modules/gainly-steps/android/libs/samsung-health-data-api.aar` | Чтение шагов из Samsung Health | Сборка идёт с заглушкой. Шаги берутся с датчика телефона. Экран настроек пишет, что SDK в сборку не положен |
+| Health Connect на телефоне и синхронизация шагов в Samsung Health | Чтение шагов из Samsung Health | Шаги можно брать с шагомера телефона или вносить вручную |
 | Ключи FatSecret в `gainly/.env.local` | Поиск продуктов через FatSecret | Поиск идёт по встроенному каталогу и Open Food Facts. `EXPO_PUBLIC_*` попадают в APK, секрет из такой сборки можно вытащить. Для раздачи APK другим этот файл лучше не заполнять |
 | Аккаунт Expo и `eas-cli` | Облачная сборка `eas build -p android --profile preview` | Локальный `npm run build:apk` их не использует. Профиль `preview` в `eas.json` просит APK, не AAB |
 | Кабель и отладка по USB | Флаг `--install` ставит пакет и открывает его | APK всё равно лежит в `apk/gainly-<версия>-release.apk`. Его можно перенести на телефон и открыть установщиком |

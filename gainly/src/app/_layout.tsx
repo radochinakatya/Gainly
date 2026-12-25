@@ -14,6 +14,7 @@ import { AppState } from 'react-native';
 import { syncSteps } from '../features/steps/steps';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { hydrateOnboarding } from '../features/profile/onboarding';
 import { getProfile, isProfileValid } from '../features/profile/repo';
 import { useSession } from '../features/workouts/session';
 import { installSqlite } from '../shared/db/client';
@@ -24,6 +25,7 @@ import { getStore } from '../shared/db/store';
 import { useQuery } from '../shared/hooks/useQuery';
 import { configureNotifications, syncReminders } from '../shared/lib/notifications';
 import { colors } from '../shared/theme/tokens';
+import { Button } from '../shared/ui/Button';
 import { Text } from '../shared/ui/Text';
 import { ToastHost } from '../shared/ui/Toast/Toast';
 
@@ -62,6 +64,8 @@ class RootErrorBoundary extends Component<{ children: ReactNode }, { error: Erro
 /** Открывает БД, кладёт справочники, поднимает незавершённую тренировку и напоминания. */
 function useBootstrap() {
   const [ready, setReady] = useState(false);
+  const [bootError, setBootError] = useState<string>();
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let alive = true;
     const timeout = setTimeout(() => {
@@ -73,13 +77,16 @@ function useBootstrap() {
       try {
         await getStore();
         await ensureSeed();
+        await hydrateOnboarding();
         void ensureCatalog().then(warmProducts);
         await useSession.getState().load();
         configureNotifications();
         void getAppSettings().then(syncReminders);
         void syncSteps();
+        if (alive) setBootError(undefined);
       } catch (e) {
         console.warn('bootstrap', e);
+        if (alive) setBootError(e instanceof Error ? e.message : 'Не получилось открыть данные');
       } finally {
         if (alive) setReady(true);
       }
@@ -88,8 +95,8 @@ function useBootstrap() {
       alive = false;
       clearTimeout(timeout);
     };
-  }, []);
-  return ready;
+  }, [attempt]);
+  return { ready, bootError, retry: () => { setReady(false); setAttempt((n) => n + 1); } };
 }
 
 /** Нажатие на напоминание «Как с сытостью?» открывает шторку для нужного приёма пищи. */
@@ -134,7 +141,7 @@ export default function RootLayout() {
     Manrope_600SemiBold,
     Manrope_700Bold,
   });
-  const ready = useBootstrap();
+  const { ready, bootError, retry } = useBootstrap();
   useNotificationTaps();
   useStepsSync();
   const loaded = (fontsLoaded || fontError != null) && ready;
@@ -145,6 +152,17 @@ export default function RootLayout() {
     if (loaded) SplashScreen.hideAsync().catch(() => {});
   }, [loaded]);
   if (!loaded) return null;
+  if (bootError) {
+    return (
+      <GestureHandlerRootView style={{ backgroundColor: colors.bg, flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 }}>
+        <Text variant="h2">Не удалось открыть данные</Text>
+        <Text color="muted" style={{ textAlign: 'center' }}>
+          {bootError}
+        </Text>
+        <Button label="Повторить" onPress={retry} />
+      </GestureHandlerRootView>
+    );
+  }
 
   const modal = {
     presentation: 'transparentModal',

@@ -1,7 +1,8 @@
 import { getMeta, META, setMeta } from '../../shared/db/meta';
 import { ensureCatalog, ensureSeed } from '../../shared/db/seed';
 import { getStore, TABLE_NAMES, type Doc, type TableName } from '../../shared/db/store';
-import type { AppSettings } from '../../shared/db/types';
+import type { AppSettings, ProgressPhoto } from '../../shared/db/types';
+import { materializePhotos, photoForBackup } from '../progress/photos';
 
 export const BACKUP_VERSION = 1;
 
@@ -16,6 +17,11 @@ export async function buildBackup(now = new Date()): Promise<Backup> {
   const dump = await (await getStore()).dump();
   const tables: Backup['tables'] = {};
   for (const t of TABLE_NAMES) tables[t] = t === 'meta' ? dump.meta.filter((d) => !SKIP_META.has(d.id)) : t === 'products' ? dump.products.filter((p) => (p as { source?: string }).source !== 'catalog') : dump[t];
+  if (tables.photos) {
+    tables.photos = await Promise.all(
+      (tables.photos as ProgressPhoto[]).map(async (p) => ({ ...p, data: await photoForBackup(p.data) })),
+    );
+  }
   return { app: 'gainly', version: BACKUP_VERSION, exportedAt: now.toISOString(), tables };
 }
 
@@ -46,6 +52,7 @@ export async function restoreBackup(b: Backup) {
   await setMeta('catalogSeeded', 0);
   await ensureSeed();
   void ensureCatalog();
+  await materializePhotos();
 }
 
 /** «Удалить все данные»: БД пустая, справочники на месте, дальше приложение отправит в онбординг. */
@@ -59,9 +66,15 @@ export type DataStats = { bytes: number; entries: number; workouts: number; meas
 
 export async function dataStats(): Promise<DataStats> {
   const store = await getStore();
-  const [entries, workouts, measurements] = await Promise.all([store.count('foodEntries'), store.count('workouts'), store.count('measurements')]);
-  const b = await buildBackup();
-  return { bytes: JSON.stringify(b).length, entries, workouts, measurements };
+  const [entries, workouts, measurements, photos] = await Promise.all([
+    store.count('foodEntries'),
+    store.count('workouts'),
+    store.count('measurements'),
+    store.query<ProgressPhoto>('photos'),
+  ]);
+  const photoBytes = photos.reduce((n, p) => n + p.data.length, 0);
+  const bytes = entries * 400 + workouts * 800 + measurements * 120 + photoBytes + 2000;
+  return { bytes, entries, workouts, measurements };
 }
 
 export const markBackupDone = async (now = new Date()) => {

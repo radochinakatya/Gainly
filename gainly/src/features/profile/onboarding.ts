@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { deleteMeta, getMeta, setMeta } from '../../shared/db/meta';
 import type { Goal, Lifestyle, Profile } from '../../shared/db/types';
 import { today } from '../../shared/lib/dates';
 import { saveMeasurement } from '../progress/repo';
@@ -21,13 +22,43 @@ export type Draft = {
 type Store = { draft: Draft; set: (patch: Partial<Draft>) => void; setLifestyle: (patch: Partial<Lifestyle>) => void; reset: () => void };
 
 const INITIAL: Draft = { name: '', sex: 'f', birthYear: null, heightCm: null, weightKg: null, lifestyle: DEFAULT_LIFESTYLE, goal: 'cut', deficit: DEFAULT_DEFICIT, consent: false };
+const DRAFT_KEY = 'onboardingDraft';
+
+let draftTimer: ReturnType<typeof setTimeout> | undefined;
+const persistDraft = (draft: Draft) => {
+  if (draftTimer) clearTimeout(draftTimer);
+  draftTimer = setTimeout(() => {
+    void setMeta(DRAFT_KEY, draft).catch(() => undefined);
+  }, 250);
+};
 
 export const useOnboarding = create<Store>((set) => ({
   draft: INITIAL,
-  set: (patch) => set((s) => ({ draft: { ...s.draft, ...patch } })),
-  setLifestyle: (patch) => set((s) => ({ draft: { ...s.draft, lifestyle: { ...s.draft.lifestyle, ...patch } } })),
-  reset: () => set({ draft: INITIAL }),
+  set: (patch) =>
+    set((s) => {
+      const draft = { ...s.draft, ...patch };
+      persistDraft(draft);
+      return { draft };
+    }),
+  setLifestyle: (patch) =>
+    set((s) => {
+      const draft = { ...s.draft, lifestyle: { ...s.draft.lifestyle, ...patch } };
+      persistDraft(draft);
+      return { draft };
+    }),
+  reset: () => {
+    if (draftTimer) clearTimeout(draftTimer);
+    set({ draft: INITIAL });
+    void deleteMeta(DRAFT_KEY).catch(() => undefined);
+  },
 }));
+
+/** Поднимает черновик анкеты после выгрузки приложения. */
+export async function hydrateOnboarding() {
+  const saved = await getMeta<Partial<Draft> | null>(DRAFT_KEY, null);
+  if (!saved) return;
+  useOnboarding.setState({ draft: { ...INITIAL, ...saved, lifestyle: { ...DEFAULT_LIFESTYLE, ...saved.lifestyle } } });
+}
 
 /** Допустимые значения: те же, что у калькулятора shirmanova.ru (возраст 18–80, рост 130–220, вес 30–250). */
 export const LIMITS = { age: [18, 80], height: [130, 220], weight: [30, 250] } as const;
@@ -85,5 +116,6 @@ export async function finishOnboarding(d: Draft) {
   await saveMeasurement(today(), { weightKg: d.weightKg! });
   const back = await getProfile();
   if (!back || back.heightCm !== d.heightCm || back.birthYear !== d.birthYear) throw new Error('Не удалось сохранить данные');
+  await deleteMeta(DRAFT_KEY);
   return back;
 }

@@ -349,8 +349,11 @@ describe('фото прогресса', () => {
     await screen.findByText('Замер сохранён');
     const rows = await (await getStore()).query<{ id: string; date: string; data: string }>('photos', {});
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ date: today(), data: uri });
-    expect((await buildBackup()).tables.photos).toHaveLength(1);
+    expect(rows[0].date).toBe(today());
+    expect(rows[0].data.length).toBeGreaterThan(0);
+    const backupPhotos = ((await buildBackup()).tables.photos ?? []) as unknown as { data: string }[];
+    expect(backupPhotos).toHaveLength(1);
+    expect(backupPhotos[0].data.startsWith('data:image/jpeg;base64,') || backupPhotos[0].data === uri).toBe(true);
     spy.mockRestore();
   });
 
@@ -398,6 +401,7 @@ describe('активная тренировка 4.6', () => {
     expect(screen.getByText('Румынская тяга')).toBeTruthy();
     expect(screen.getByText(/Дальше/)).toBeTruthy();
 
+    await fireEvent.press(screen.getByText('Пропустить разминку'));
     await fireEvent.press(screen.getByText('Подход выполнен'));
     expect(await screen.findByText('Отдых, следующий подход через')).toBeTruthy();
     expect(screen.getByText('2:30')).toBeTruthy(); // базовое упражнение
@@ -413,6 +417,7 @@ describe('активная тренировка 4.6', () => {
     expect(await screen.findByText('Упражнение 2 из 2')).toBeTruthy();
     expect(screen.getByText('Переход, следующее упражнение через')).toBeTruthy();
 
+    await fireEvent.press(screen.getByText('Пропустить разминку'));
     await fireEvent.press(screen.getByText('Подход выполнен'));
     await fireEvent.press(await screen.findByText('Завершить тренировку'));
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith({ pathname: '/workouts/done', params: { id: expect.any(String) } }));
@@ -444,9 +449,11 @@ describe('«Зал» 4.1 и итог 4.7', () => {
     await activatePlan(plan);
     await render(<Workouts />);
     expect(await screen.findByText('Тренировки')).toBeTruthy();
-    expect(screen.getByText(/Мой план, неделя 1 из 8/)).toBeTruthy();
+    expect(screen.getByText(/Мой план, неделя 1/)).toBeTruthy();
+    expect(screen.queryByText(/из 8/)).toBeNull();
     expect(screen.getByText(/Снижение веса, 2 дня по 60 мин/)).toBeTruthy();
-    expect(screen.getByText('Начать')).toBeTruthy();
+    expect(screen.getAllByText('Начать').length).toBeGreaterThan(0);
+    await fireEvent.press(screen.getByText('Дни плана'));
     expect(screen.getByText('Верх тела')).toBeTruthy();
     expect(screen.getByText(/присед со штангой 52,5 кг/)).toBeTruthy();
   });
@@ -498,6 +505,7 @@ describe('профиль 5.3', () => {
     await render(<Settings />);
     expect(await screen.findByText('Анна')).toBeTruthy();
     expect(screen.getByText(/^1\s750 ккал$/)).toBeTruthy();
+    await fireEvent.press(screen.getByText('Белки, жиры и клетчатка'));
     expect(screen.getByText('125 г')).toBeTruthy();
     await fireEvent.press(screen.getByText('Набор'));
     await waitFor(() => expect(screen.getByText(/^2\s260 ккал$/)).toBeTruthy());
@@ -546,5 +554,12 @@ describe('профиль 5.3', () => {
     await render(<Settings />);
     await screen.findByText('Анна');
     expect(screen.queryByText('ИИ-помощник')).toBeNull();
+  });
+
+  it('из профиля можно открыть обновление с GitHub', async () => {
+    await seedUser();
+    await render(<Settings />);
+    await fireEvent.press(await screen.findByText('Обновление'));
+    expect(router.push).toHaveBeenCalledWith('/settings/update');
   });
 });

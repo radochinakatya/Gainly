@@ -37,22 +37,27 @@ export async function getProduct(id: string) {
 export async function saveProduct(p: Product) {
   await (await getStore()).put('products', p);
 }
-/**
- * Все продукты в памяти: каталог на тысячи записей читается из базы один раз,
- * а не на каждую набранную букву. Кэш сбрасывается, когда меняется таблица продуктов.
- */
-let cache: { store: unknown; stamp: number; count: number; list: Product[] } | null = null;
-let loading: Promise<Product[]> | null = null;
+type ProductIndex = { id: string; name: string; brand?: string };
 
-export async function allProducts(): Promise<Product[]> {
+/**
+ * Для поиска держим только id и названия, без полного JSON каждой карточки.
+ * Кэш сбрасывается, когда меняется таблица продуктов.
+ */
+let cache: { store: unknown; stamp: number; count: number; list: ProductIndex[] } | null = null;
+let loading: Promise<ProductIndex[]> | null = null;
+
+async function productIndex(): Promise<ProductIndex[]> {
   const store = await getStore();
   const stamp = getProductsStamp();
   const count = await store.count('products');
   if (cache && cache.store === store && cache.stamp === stamp && cache.count === count) return cache.list;
   if (!loading) {
     loading = store
-      .query<Product>('products', { orderBy: 'name' })
-      .then((list) => {
+      .listIndex('products')
+      .then((rows) => {
+        const list = rows
+          .map((r) => ({ id: r.id, name: String(r.name ?? ''), ...(r.brand ? { brand: String(r.brand) } : {}) }))
+          .sort((a, b) => a.name.localeCompare(b.name, 'ru'));
         cache = { store, stamp, count, list };
         return list;
       })
@@ -63,8 +68,24 @@ export async function allProducts(): Promise<Product[]> {
   return loading;
 }
 
-/** Греет кэш поиска сразу после запуска, чтобы первая буква не ждала базу. */
-export const warmProducts = () => void allProducts().catch(() => undefined);
+async function productsByIds(ids: string[]): Promise<Product[]> {
+  const store = await getStore();
+  const rows = await Promise.all(ids.map((id) => store.get<Product>('products', id)));
+  return rows.filter((p): p is Product => !!p);
+}
+
+/** Первые карточки по алфавиту: пустой поиск не разбирает весь каталог. */
+export async function previewProducts(limit = 60): Promise<Product[]> {
+  return (await getStore()).query<Product>('products', { orderBy: 'name', limit });
+}
+
+/** Все продукты: для редких полных обходов. Поиск этим больше не пользуется. */
+export async function allProducts(): Promise<Product[]> {
+  return (await getStore()).query<Product>('products', { orderBy: 'name' });
+}
+
+/** Греет индекс поиска сразу после запуска, чтобы первая буква не ждала базу. */
+export const warmProducts = () => void productIndex().catch(() => undefined);
 
 let usageCache: { v: number; map: Map<string, number> } | null = null;
 async function usageCached() {
@@ -77,15 +98,20 @@ async function usageCached() {
 
 /** Поиск по локальной базе: учитывает формы слов и порядок («малиновое варенье» найдёт «Варенье из малины»). */
 export async function searchProducts(text: string): Promise<Product[]> {
-  const all = await allProducts();
-  if (!text.trim()) return all;
+  if (!text.trim()) return previewProducts();
   const used = await usageCached();
-  return searchRank(
-    all,
+  const ranked = searchRank(
+    await productIndex(),
     text,
     (p) => `${p.name} ${p.brand ?? ''}`,
     (a, b) => (used.get(b.id) ?? 0) - (used.get(a.id) ?? 0) || a.name.length - b.name.length,
   );
+  return productsByIds(ranked.map((p) => p.id));
+}
+
+/** Карточка по точному названию: для подсказки белка без чтения всего каталога. */
+export async function findProductByName(name: string) {
+  return (await (await getStore()).query<Product>('products', { eq: { name }, limit: 1 }))[0];
 }
 
 export async function findByBarcode(code: string) {

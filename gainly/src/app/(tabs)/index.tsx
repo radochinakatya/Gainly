@@ -14,7 +14,7 @@ import { addValue } from '../../features/habits/repo';
 import { useQuery } from '../../shared/hooks/useQuery';
 import { formatDay, today } from '../../shared/lib/dates';
 import { colors, radius, space } from '../../shared/theme/tokens';
-import { ScreenSkeleton } from '../../shared/ui/Blocks/blocks';
+import { QueryError, ScreenSkeleton } from '../../shared/ui/Blocks/blocks';
 import { Screen } from '../../shared/ui/Screen';
 import { Text } from '../../shared/ui/Text';
 import { plural } from '../../shared/lib/format';
@@ -22,10 +22,11 @@ import { plural } from '../../shared/lib/format';
 /** 2.1 Сегодня («Мой день»). */
 export default function Today() {
   const key = today();
-  const { data } = useQuery(() => loadToday(key), [key]);
+  const { data, error, reload } = useQuery(() => loadToday(key), [key]);
   useEffect(() => {
     void askAboutStepsOnce();
   }, []);
+  if (error && !data) return <QueryError message={error} onRetry={reload} />;
   if (!data) return <ScreenSkeleton />;
 
   const w = data.workout;
@@ -80,7 +81,7 @@ export default function Today() {
           onPress={() => (w.doneToday && w.workoutId ? router.push({ pathname: '/workouts/done', params: { id: w.workoutId } }) : beginWorkout(w.planDayId))}
         />
       ) : (
-        <WorkoutBanner caption="Сегодня без плана" title="Начать свободную тренировку" onPress={() => beginWorkout()} />
+        <WorkoutBanner caption="Сегодня без плана" title="Начать свободную тренировку" onPress={() => beginWorkout('free')} />
       )}
     </Screen>
   );

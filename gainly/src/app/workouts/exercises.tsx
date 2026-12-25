@@ -111,10 +111,11 @@ function NewExerciseSheet({ visible, onClose, defaultMuscle, onCreated }: { visi
   const [name, setName] = useState('');
   const [muscle, setMuscle] = useState<Muscle>(defaultMuscle);
   const [equipment, setEquipment] = useState<Equipment>('dumbbell');
+  const [track, setTrack] = useState<'reps' | 'time'>('reps');
   const [error, setError] = useState<string | undefined>();
   const create = async () => {
     if (!name.trim()) return setError('Напиши название');
-    const e = await createExercise({ name: name.trim(), muscle, equipment });
+    const e = await createExercise({ name: name.trim(), muscle, equipment, track: equipment === 'bodyweight' ? track : 'load' });
     setName('');
     setError(undefined);
     onCreated(e);
@@ -132,6 +133,12 @@ function NewExerciseSheet({ visible, onClose, defaultMuscle, onCreated }: { visi
           <Chip key={q} label={EQUIPMENT_LABEL[q]} selected={q === equipment} height={36} onPress={() => setEquipment(q)} />
         ))}
       </View>
+      {equipment === 'bodyweight' ? (
+        <View style={styles.wrap}>
+          <Chip label="Повторы" selected={track === 'reps'} height={36} onPress={() => setTrack('reps')} />
+          <Chip label="На время" selected={track === 'time'} height={36} onPress={() => setTrack('time')} />
+        </View>
+      ) : null}
       <Button label="Создать упражнение" size="lg" fullWidth onPress={create} />
     </BottomSheet>
   );

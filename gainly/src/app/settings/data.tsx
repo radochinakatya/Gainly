@@ -6,6 +6,8 @@ import { useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import { DeviceMobileIcon } from 'phosphor-react-native';
 import { backupFileName, BackupError, buildBackup, dataStats, markBackupDone, parseBackup, restoreBackup, wipeAll } from '../../features/data/backup';
+import { useOnboarding } from '../../features/profile/onboarding';
+import { useSession } from '../../features/workouts/session';
 import { getAppSettings, META, setMeta } from '../../shared/db/meta';
 import { useQuery } from '../../shared/hooks/useQuery';
 import { formatDate, dayKey } from '../../shared/lib/dates';
@@ -59,6 +61,8 @@ export default function DataScreen() {
           style: 'destructive',
           onPress: async () => {
             await restoreBackup(backup);
+            await useSession.getState().load();
+            useOnboarding.getState().reset();
             toast({ message: 'Данные восстановлены', tone: 'success' });
           },
         },
@@ -74,6 +78,8 @@ export default function DataScreen() {
     setBusy('wipe');
     try {
       await wipeAll();
+      useSession.setState({ session: null, persistError: null });
+      useOnboarding.getState().reset();
       await syncReminders({ remindEvening: false, remindBackup: false });
       router.replace('/onboarding/about');
     } finally {

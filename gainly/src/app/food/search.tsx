@@ -9,11 +9,11 @@ import { usePicker } from '../../features/nutrition/picker';
 import {
   addDish,
   addEntry,
-  allProducts,
   customProducts,
   listDishes,
   listRecipes,
   productItem,
+  previewProducts,
   recentItems,
   recipeItem,
   saveProduct,
@@ -61,7 +61,7 @@ export default function FoodSearch() {
     const t = setTimeout(() => setTyped(query), query.trim() ? 90 : 0);
     return () => clearTimeout(t);
   }, [query]);
-  const { data: local } = useQuery(() => (typed.trim() ? searchProducts(typed) : allProducts()), [typed]);
+  const { data: local } = useQuery(() => (typed.trim() ? searchProducts(typed) : previewProducts()), [typed]);
   const { data: dishes } = useQuery(listDishes);
   const { data: recipes } = useQuery(listRecipes);
   const { data: mine } = useQuery(customProducts);

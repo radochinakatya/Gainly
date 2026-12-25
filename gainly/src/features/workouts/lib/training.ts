@@ -1,6 +1,33 @@
-import type { DayKey, Exercise, ID, RestSettings, TrainingPlan, Workout, WorkoutSet } from '../../../shared/db/types';
+import type { DayKey, Exercise, ID, RestSettings, Track, TrainingPlan, Workout, WorkoutSet } from '../../../shared/db/types';
 import { diffDays } from '../../../shared/lib/dates';
 import { round } from '../../../shared/lib/parseNumber';
+
+/** Как считать подход: из поля упражнения или по оборудованию, если старые данные ещё без track. */
+export function trackOf(ex: Pick<Exercise, 'equipment' | 'track' | 'id' | 'name'>): Track {
+  if (ex.track) return ex.track;
+  if (ex.equipment !== 'bodyweight') return 'load';
+  if (ex.id === 'ex-plank' || /планк/i.test(ex.name)) return 'time';
+  return 'reps';
+}
+
+export const workingSets = (sets: WorkoutSet[]) => sets.filter((s) => !s.warmup);
+
+export function formatSet(set: Pick<WorkoutSet, 'weight' | 'reps'>, track: Track): string {
+  const n = String(set.reps);
+  if (track === 'time') return `${n} сек`;
+  if (track === 'reps') return `${n} повт.`;
+  return `${String(set.weight).replace('.', ',')} кг × ${n}`;
+}
+
+export function formatSets(sets: Pick<WorkoutSet, 'weight' | 'reps'>[], track: Track): string {
+  if (!sets.length) return '';
+  if (track === 'load') {
+    const w = Math.max(...sets.map((s) => s.weight));
+    const same = sets.filter((s) => s.weight === w);
+    return `${String(w).replace('.', ',')} кг × ${same.map((s) => s.reps).join(', ')}`;
+  }
+  return `${sets.map((s) => s.reps).join(', ')} ${track === 'time' ? 'сек' : 'повт.'}`;
+}
 
 /** Оценка максимума на 1 раз по Эпли: w × (1 + повторы / 30). 55 × 6 ≈ 66. */
 export const e1rm = (weight: number, reps: number) => weight * (1 + reps / 30);
@@ -27,6 +54,33 @@ export function nextWeight(args: { last: SetPlan[]; targetSets: number; repsMax:
   return closed && step > 0 ? { weight: round(weight + step, 2), bumped: true } : { weight, bumped: false };
 }
 
+/** Следующая цель: для своего веса и времени растут повторы или секунды, а не килограммы. */
+export function nextTarget(args: { last: SetPlan[]; targetSets: number; repsMax: number; step: number; track: Track; hold?: boolean }): { weight: number; reps: number; bumped: boolean } {
+  const { last, targetSets, repsMax, step, track, hold } = args;
+  if (!last.length) return { weight: 0, reps: 0, bumped: false };
+  if (track === 'load') {
+    const n = nextWeight({ last, targetSets, repsMax, step });
+    if (hold) return { weight: Math.max(...last.map((s) => s.weight)), reps: repsMax, bumped: false };
+    return { ...n, reps: repsMax };
+  }
+  const closed = last.length >= targetSets && last.every((s) => s.reps >= repsMax);
+  const best = Math.max(...last.map((s) => s.reps));
+  if (hold || !closed) return { weight: 0, reps: best, bumped: false };
+  const bump = track === 'time' ? 5 : 1;
+  return { weight: 0, reps: best + bump, bumped: true };
+}
+
+/** Сколько последних тренировок подряд отмечены как тяжёлые. Записи веса не считаются. */
+export function hardStreak(workouts: Workout[]): number {
+  const list = workouts.filter((w) => w.finishedAt && w.kind !== 'log').sort((a, b) => b.date.localeCompare(a.date) || b.startedAt.localeCompare(a.startedAt));
+  let n = 0;
+  for (const w of list) {
+    if (w.feeling === 'hard') n += 1;
+    else break;
+  }
+  return n;
+}
+
 /** Номер недели плана с нуля: 0 — первая неделя. */
 export const planWeekIndex = (plan: Pick<TrainingPlan, 'createdAt'>, date: DayKey): number => {
   const start = plan.createdAt.slice(0, 10);
@@ -51,7 +105,7 @@ export function exerciseHistory(workouts: Workout[], exerciseId: ID): SessionSta
   return workouts
     .filter((w) => w.finishedAt)
     .map((w) => {
-      const sets = w.sets.filter((s) => s.exerciseId === exerciseId);
+      const sets = workingSets(w.sets.filter((s) => s.exerciseId === exerciseId));
       return {
         workoutId: w.id,
         date: w.date,
@@ -72,11 +126,12 @@ export type RecordInfo = { exerciseId: ID; kind: 'weight' | 'reps'; weight: numb
  */
 export function detectRecords(previous: Workout[], current: WorkoutSet[]): RecordInfo[] {
   const out: RecordInfo[] = [];
-  const ids = [...new Set(current.map((s) => s.exerciseId))];
+  const work = workingSets(current);
+  const ids = [...new Set(work.map((s) => s.exerciseId))];
   for (const id of ids) {
-    const before = previous.filter((w) => w.finishedAt).flatMap((w) => w.sets.filter((s) => s.exerciseId === id));
+    const before = previous.filter((w) => w.finishedAt).flatMap((w) => workingSets(w.sets.filter((s) => s.exerciseId === id)));
     if (!before.length) continue;
-    const now = current.filter((s) => s.exerciseId === id);
+    const now = work.filter((s) => s.exerciseId === id);
     const prevMax = Math.max(...before.map((s) => s.weight));
     const best = now.reduce((a, b) => (b.weight > a.weight || (b.weight === a.weight && b.reps > a.reps) ? b : a));
     if (best.weight > prevMax) {
@@ -96,9 +151,9 @@ export function detectRecords(previous: Workout[], current: WorkoutSet[]): Recor
 }
 
 /** Рабочие веса: рост по упражнению между первой и последней тренировкой периода. */
-export function weightTrend(history: SessionStat[], limit = 6) {
+export function weightTrend(history: SessionStat[], limit = 6, track: Track = 'load') {
   const recent = history.slice(-limit);
-  const values = recent.map((s) => s.weight);
+  const values = recent.map((s) => (track === 'load' ? s.weight : Math.max(0, ...s.sets.map((x) => x.reps))));
   const first = values[0] ?? 0;
   const last = values.at(-1) ?? 0;
   const delta = round(last - first, 2);

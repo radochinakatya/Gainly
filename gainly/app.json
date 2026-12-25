@@ -19,7 +19,9 @@
       "permissions": [
         "android.permission.VIBRATE",
         "android.permission.POST_NOTIFICATIONS",
-        "android.permission.ACTIVITY_RECOGNITION"
+        "android.permission.ACTIVITY_RECOGNITION",
+        "android.permission.health.READ_STEPS",
+        "android.permission.REQUEST_INSTALL_PACKAGES"
       ],
       "package": "com.gainly.app",
       "versionCode": 1
@@ -73,7 +75,8 @@
       ],
       "./plugins/withStepsAccess",
       "./plugins/withReleaseSigning",
-      "./plugins/withShortCxxPath"
+      "./plugins/withShortCxxPath",
+      "expo-asset"
     ],
     "experiments": {
       "reactCompiler": true

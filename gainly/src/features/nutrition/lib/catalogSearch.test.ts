@@ -1,12 +1,10 @@
 import { getCatalogProducts } from '../../../shared/db/seed/catalog';
 import { searchRank } from './searchText';
 
-const CATALOG_PRODUCTS = getCatalogProducts();
-
-const run = (q: string) => searchRank(CATALOG_PRODUCTS, q, (p) => `${p.name} ${p.brand ?? ''}`);
-
 describe('поиск по встроенному каталогу', () => {
-  it('быстрый и находит разные формы слов', () => {
+  it('быстрый и находит разные формы слов', async () => {
+    const CATALOG_PRODUCTS = await getCatalogProducts();
+    const run = (q: string) => searchRank(CATALOG_PRODUCTS, q, (p) => `${p.name} ${p.brand ?? ''}`);
     const t = Date.now();
     const jam = run('малиновое варенье');
     const ms = Date.now() - t;

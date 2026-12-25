@@ -16,7 +16,7 @@ describe('proteinHint', () => {
 
   it('предлагает продукт и порцию, которую удобно отмерить', () => {
     const h = proteinHint(28, 614, [oil, curd]);
-    expect(h?.text).toBe('Добери 28 г белка: творог 5%, 175 г');
+    expect(h?.text).toBe('Добери 28 г белка: творог 5% (175 г)');
   });
   it('не предлагает, если белок закрыт или калорий не осталось', () => {
     expect(proteinHint(0, 500, [curd])).toBeUndefined();
@@ -39,7 +39,8 @@ describe('proteinHint', () => {
   it('если одним продуктом не закрыть, честно пишет, сколько даст', () => {
     const h = proteinHint(80, 1500, [curd]);
     expect(h?.grams).toBe(250);
-    expect(h?.text).toMatch(/это ещё ≈ 43 г/);
+    expect(h?.text).toMatch(/это ещё ≈ 43 г белка/);
+    expect(h?.text).toContain('(250 г)');
   });
   it('батончики и порошки не больше 40 г, яйца не больше трёх', () => {
     const bar = item('Протеиновый батончик', 380, 50, 10, 20);

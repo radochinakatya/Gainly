@@ -96,6 +96,8 @@ export type HabitLog = { id: string; habitId: ID; date: DayKey; value: number };
 
 export type Muscle = 'legs' | 'glutes' | 'back' | 'chest' | 'shoulders' | 'arms' | 'core';
 export type Equipment = 'barbell' | 'dumbbell' | 'machine' | 'cable' | 'bodyweight';
+/** Как считать подход: вес и повторы, только повторы или секунды. */
+export type Track = 'load' | 'reps' | 'time';
 export type Exercise = {
   id: ID;
   name: string;
@@ -106,10 +108,13 @@ export type Exercise = {
   /** Базовое (многосуставное): отдых по умолчанию длиннее. */
   compound?: boolean;
   custom?: boolean;
+  track?: Track;
 };
 
 export type PlanExercise = { exerciseId: ID; sets: number; repsMin: number; repsMax: number; startWeight?: number; note?: string };
 export type PlanDay = { id: ID; title: string; weekdays: number[]; time?: string; items: PlanExercise[] };
+/** Перенос или пропуск дня плана на конкретную дату. */
+export type PlanOverride = { date: DayKey; planDayId: ID | null; skipped?: boolean };
 export type TrainingPlan = {
   id: ID;
   createdAt: string;
@@ -123,9 +128,10 @@ export type TrainingPlan = {
   minutes?: number;
   days: PlanDay[];
   active: boolean;
+  overrides?: PlanOverride[];
 };
 
-export type WorkoutSet = { exerciseId: ID; weight: number; reps: number; doneAt: string };
+export type WorkoutSet = { exerciseId: ID; weight: number; reps: number; doneAt: string; warmup?: boolean };
 export type Workout = {
   id: ID;
   date: DayKey;
@@ -136,11 +142,13 @@ export type Workout = {
   sets: WorkoutSet[];
   feeling?: 'easy' | 'ok' | 'hard';
   note?: string;
+  /** Ручная запись рабочего веса, без полноценной тренировки. */
+  kind?: 'session' | 'log';
 };
 
 export type Measurement = { id: DayKey; date: DayKey; weightKg?: number; waistCm?: number; hipsCm?: number; chestCm?: number; neckCm?: number; };
 
-/** Фото прогресса: сжатый JPEG в base64 лежит прямо в базе данных, поэтому входит в резервную копию. */
+/** Фото прогресса: в базе путь к файлу или старый data-URI. В резервную копию снимок кладётся как JPEG base64. */
 export type ProgressPhoto = { id: ID; date: DayKey; data: string; createdAt: string };
 
 export type AiRegion = 'sg' | 'us' | 'cn';

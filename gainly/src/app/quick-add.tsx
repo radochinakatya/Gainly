@@ -68,7 +68,7 @@ export default function QuickAdd() {
           sub={t?.workout?.title ?? 'Свободная тренировка'}
           onPress={() => {
             router.back();
-            void beginWorkout(t?.workout?.planDayId);
+            void beginWorkout(t?.workout?.planDayId ?? 'free');
           }}
         />
         <Tile bg="bodySoft" ink="bodyInk" icon={ScalesIcon} title="Вес и замеры" sub={data?.m ? `Последний ${formatDate(data.m.date)}` : 'Ещё не было'} onPress={() => closeThen('/measure')} />

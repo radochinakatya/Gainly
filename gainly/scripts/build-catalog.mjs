@@ -169,5 +169,7 @@ if (only === 'dump') fromDumpFile(process.argv[3]);
 else if (only !== 'cal') await offAll();
 const list = merge();
 mkdirSync(new URL('../src/features/nutrition/catalog/', import.meta.url), { recursive: true });
+mkdirSync(new URL('../assets/catalog/', import.meta.url), { recursive: true });
 writeFileSync(OUT, JSON.stringify(list));
+writeFileSync(new URL('../assets/catalog/products.catalog', import.meta.url), JSON.stringify(list));
 console.log(`готово: ${list.length} продуктов (OFF ${list.filter((r) => r[8] === 'off').length}, calorizator ${list.filter((r) => r[8] === 'calorizator').length})`);

@@ -1,9 +1,9 @@
 import type { Product } from '../types';
-import rows from '../../../features/nutrition/catalog/products.json';
 
 /**
  * Встроенный каталог популярных в России продуктов: Open Food Facts (ODbL) и calorizator.ru.
  * Собирается скриптом scripts/build-catalog.mjs. Строка: [название, бренд, ккал, Б, Ж, У, клетчатка, штрихкод, источник].
+ * JSON лежит отдельным файлом и не разбирается вместе с JS-бандлом.
  */
 type Row = [string, string, number, number, number, number, number, string, string];
 
@@ -48,18 +48,37 @@ export function productFromRow([
   };
 }
 
-/** Не считать 17 тысяч карточек при импорте модуля: первый вызов, потом кэш. */
-let cached: Product[] | null = null;
-export function getCatalogProducts(): Product[] {
-  cached ??= (rows as Row[]).map((row) => productFromRow(row));
-  return cached;
+let rowsCache: Row[] | null = null;
+let productsCache: Product[] | null = null;
+
+async function readCatalogRows(): Promise<Row[]> {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const bundled = require('../../../../assets/catalog/products.catalog') as Row[] | number;
+  if (Array.isArray(bundled)) return bundled;
+  const { Asset } = await import('expo-asset');
+  const { File } = await import('expo-file-system');
+  const asset = Asset.fromModule(bundled);
+  await asset.downloadAsync();
+  const uri = asset.localUri ?? asset.uri;
+  return JSON.parse(await new File(uri).text()) as Row[];
 }
 
-export function catalogLength(): number {
-  return (rows as Row[]).length;
+export async function loadCatalogRows(): Promise<Row[]> {
+  rowsCache ??= await readCatalogRows();
+  return rowsCache;
+}
+
+/** Не считать 17 тысяч карточек при импорте модуля: первый вызов, потом кэш. */
+export async function getCatalogProducts(): Promise<Product[]> {
+  productsCache ??= (await loadCatalogRows()).map((row) => productFromRow(row));
+  return productsCache;
+}
+
+export async function catalogLength(): Promise<number> {
+  return (await loadCatalogRows()).length;
 }
 
 /** Порция каталога. Так первый запуск не считает все карточки одним заходом. */
-export function catalogSlice(start: number, end: number): Product[] {
-  return (rows as Row[]).slice(start, end).map((row) => productFromRow(row));
+export async function catalogSlice(start: number, end: number): Promise<Product[]> {
+  return (await loadCatalogRows()).slice(start, end).map((row) => productFromRow(row));
 }

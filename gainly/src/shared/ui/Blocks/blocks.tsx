@@ -4,6 +4,7 @@ import { CaretRightIcon } from 'phosphor-react-native';
 import { colors, radius, space, type ColorName } from '../../theme/tokens';
 import { formatNum, formatNumber } from '../../lib/format';
 import type { Nutrients } from '../../db/types';
+import { Button } from '../Button';
 import { Text } from '../Text';
 
 type IconC = ComponentType<{ size?: number; color?: string; weight?: 'regular' | 'bold' | 'fill' }>;
@@ -166,6 +167,21 @@ const styles = StyleSheet.create({
 /** Заглушка на время загрузки: серые блоки на месте будущих карточек (раздел «Состояния» в ТЗ). */
 export function Skeleton({ height = 96, radiusSize = radius.xl, style }: { height?: number; radiusSize?: number; style?: StyleProp<ViewStyle> }) {
   return <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[{ backgroundColor: colors.line, borderRadius: radiusSize, height }, style]} />;
+}
+
+/** Ошибка чтения: вместо пустого скелетона человек видит причину и может повторить. */
+export function QueryError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <View accessibilityRole="alert" style={{ backgroundColor: colors.bg, flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.sm, padding: space.lg }}>
+      <Text variant="h3" style={{ textAlign: 'center' }}>
+        Не получилось загрузить данные
+      </Text>
+      <Text variant="bodyS" color="muted" style={{ textAlign: 'center' }}>
+        {message}
+      </Text>
+      <Button label="Повторить" onPress={onRetry} />
+    </View>
+  );
 }
 
 /** Каркас экрана вкладки, пока читаются данные. */

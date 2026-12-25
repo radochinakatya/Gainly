@@ -1,7 +1,9 @@
-import type { Equipment, Exercise, Muscle } from '../types';
+import type { Equipment, Exercise, Muscle, Track } from '../types';
 
 // [id, название, мышцы, оборудование, базовое?]
 type Row = [string, string, Muscle, Equipment, boolean?];
+
+const TIME_IDS = new Set(['plank']);
 
 const ROWS: Row[] = [
   ['squat', 'Присед со штангой', 'legs', 'barbell', true],
@@ -44,6 +46,7 @@ const ROWS: Row[] = [
 ];
 
 const stepFor = (e: Equipment) => (e === 'dumbbell' ? 1 : e === 'bodyweight' ? 0 : 2.5);
+const trackFor = (id: string, equipment: Equipment): Track => (TIME_IDS.has(id) ? 'time' : equipment === 'bodyweight' ? 'reps' : 'load');
 
 export const BASE_EXERCISES: Exercise[] = ROWS.map(([id, name, muscle, equipment, compound]) => ({
   id: `ex-${id}`,
@@ -53,6 +56,7 @@ export const BASE_EXERCISES: Exercise[] = ROWS.map(([id, name, muscle, equipment
   compound: !!compound,
   restSec: compound ? 150 : 90,
   weightStep: stepFor(equipment),
+  track: trackFor(id, equipment),
 }));
 
 export const MUSCLE_LABEL: Record<Muscle, string> = {

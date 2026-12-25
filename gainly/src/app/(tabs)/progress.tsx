@@ -27,7 +27,7 @@ const ICONS = { fire: FireIcon, barbell: BarbellIcon, trend: TrendUpIcon, scales
 export default function Progress() {
   const [tab, setTab] = useState<Tab>('week');
   const { data: plan } = useQuery(getActivePlan);
-  const subtitle = plan ? `Неделя ${Math.min(plan.weeks, planWeekIndex(plan, today()) + 1)} из ${plan.weeks}` : 'Твои цифры за неделю';
+  const subtitle = plan ? `Неделя ${planWeekIndex(plan, today()) + 1} плана` : 'Твои цифры за неделю';
 
   return (
     <Screen contentContainerStyle={{ gap: space.md }}>

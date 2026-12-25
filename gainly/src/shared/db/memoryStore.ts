@@ -1,6 +1,10 @@
-import { norm, TABLE_NAMES, TABLES, type Doc, type Query, type Store, type TableName } from './store';
+import { norm, searchText, TABLE_NAMES, TABLES, type Doc, type IndexRow, type Query, type Store, type TableName } from './store';
 
-const field = (doc: Doc, key: string) => norm((doc as unknown as Record<string, unknown>)[key]);
+const field = (doc: Doc, key: string) => {
+  const rec = doc as unknown as Record<string, unknown>;
+  if (key === 'search') return searchText(rec.name, rec.brand);
+  return norm(rec[key]);
+};
 
 /** Применяет запрос к массиву документов. */
 export function applyQuery<T extends Doc>(rows: T[], q: Query = {}): T[] {
@@ -63,6 +67,15 @@ export class MemoryStore implements Store {
   }
   async count(table: TableName) {
     return this.t(table).size;
+  }
+  async listIndex(table: TableName) {
+    return [...this.t(table).values()].map((d) => {
+      const rec = d as unknown as Record<string, unknown>;
+      const row: IndexRow = { id: d.id };
+      for (const c of TABLES[table]) row[c] = field(d, c) as IndexRow[string];
+      if (table === 'products') row.brand = (norm(rec.brand) ?? null) as IndexRow[string];
+      return row;
+    });
   }
   async dump() {
     return Object.fromEntries(TABLE_NAMES.map((n) => [n, [...this.t(n).values()].map((d) => structuredClone(d))])) as Record<TableName, Doc[]>;

@@ -7,12 +7,11 @@ import { buildBackup } from '../../../features/data/backup';
 import { catalogId, getCatalogProducts } from './catalog';
 import { ensureCatalog, ensureSeed } from './index';
 
-const CATALOG_PRODUCTS = getCatalogProducts();
-
 beforeEach(() => setStore(new MemoryStore()));
 
 describe('встроенный каталог продуктов', () => {
-  it('большой, с корректными КБЖУ и уникальными id', () => {
+  it('большой, с корректными КБЖУ и уникальными id', async () => {
+    const CATALOG_PRODUCTS = await getCatalogProducts();
     expect(CATALOG_PRODUCTS.length).toBeGreaterThan(5000);
     expect(new Set(CATALOG_PRODUCTS.map((p) => p.id)).size).toBe(CATALOG_PRODUCTS.length);
     for (const p of CATALOG_PRODUCTS) {

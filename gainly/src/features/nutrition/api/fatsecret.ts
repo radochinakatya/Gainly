@@ -4,8 +4,8 @@ import type { Nutrients, Product } from '../../../shared/db/types';
 
 /**
  * Каталог продуктов FatSecret через официальный Platform API (OAuth 2.0, client_credentials).
- * Он встроен в поиск продуктов и работает без настроек в приложении: ключи задаются при сборке
- * (EXPO_PUBLIC_FATSECRET_CLIENT_ID и EXPO_PUBLIC_FATSECRET_CLIENT_SECRET в .env.local). Пока их нет, поиск идёт по встроенной базе и Open Food Facts.
+ * Ключи хранятся в защищённом хранилище телефона и вводятся в Настройки → FatSecret.
+ * Пока их нет, поиск идёт по встроенной базе и Open Food Facts.
  * Русские названия и регион RU доступны только на тарифе Premier: включается EXPO_PUBLIC_FATSECRET_PREMIER=1.
  */
 const TOKEN_URL = 'https://oauth.fatsecret.com/connect/token';
@@ -33,9 +33,6 @@ export class FatSecretError extends Error {
 // ---------- хранение ключей и настроек ----------
 
 export async function getKeys(): Promise<FatSecretKeys> {
-  const envId = process.env.EXPO_PUBLIC_FATSECRET_CLIENT_ID ?? '';
-  const envSecret = process.env.EXPO_PUBLIC_FATSECRET_CLIENT_SECRET ?? '';
-  if (envId && envSecret) return { clientId: envId, clientSecret: envSecret };
   try {
     return { clientId: (await SecureStore.getItemAsync(ID_KEY)) ?? '', clientSecret: (await SecureStore.getItemAsync(SECRET_KEY)) ?? '' };
   } catch {

@@ -15,6 +15,7 @@ describe('фото прогресса', () => {
     await restorePhoto(newest);
     const back = await listPhotos();
     expect(back.map((p) => p.date)).toEqual(['2026-11-16', '2026-11-10']);
-    expect(back[0].uri).toBe('data:image/jpeg;base64,BBB');
+    expect(back[0].uri.length).toBeGreaterThan(0);
+    expect(back[0].date).toBe('2026-11-16');
   });
 });

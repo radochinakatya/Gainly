@@ -3,7 +3,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { getRestSettings, META, setMeta } from '../../../shared/db/meta';
-import { restFor } from '../../../features/workouts/lib/training';
+import { restFor, trackOf } from '../../../features/workouts/lib/training';
+import { beginWorkout } from '../../../features/workouts/begin';
 import { pickExercises } from '../../../features/workouts/picker';
 import { getActivePlan, listExercises, savePlan } from '../../../features/workouts/repo';
 import { useQuery } from '../../../shared/hooks/useQuery';
@@ -45,11 +46,11 @@ export default function DayEdit() {
   const patch = (p: Partial<PlanDay>) => setDay({ ...day, ...p });
   const setItem = (i: number, p: Partial<PlanExercise>) => patch({ items: day.items.map((x, j) => (j === i ? { ...x, ...p } : x)) });
 
-  const save = async () => {
+  const save = async (leave = true) => {
     const next: TrainingPlan = { ...plan, days: plan.days.map((d) => (d.id === day.id ? { ...day, title: day.title.trim() || 'Тренировка' } : d)) };
     await savePlan(next);
     toast({ message: 'День плана сохранён', tone: 'success' });
-    router.back();
+    if (leave) router.back();
   };
 
   const remove = () =>
@@ -69,7 +70,23 @@ export default function DayEdit() {
   const ex = item ? byId.get(item.exerciseId) : undefined;
 
   return (
-    <Page header={<Header title="День плана" />} bottom={<Button label="Сохранить изменения" size="lg" fullWidth onPress={save} />}>
+    <Page
+      header={<Header title="День плана" />}
+      bottom={
+        <View style={{ gap: space.xs }}>
+          <Button
+            label="Начать эту тренировку"
+            size="lg"
+            fullWidth
+            onPress={async () => {
+              await save(false);
+              await beginWorkout(day.id);
+            }}
+          />
+          <Button label="Сохранить изменения" variant="secondary" size="lg" fullWidth onPress={() => save()} />
+        </View>
+      }
+    >
       <TextField label="Название" value={day.title} onChangeText={(title) => patch({ title })} big />
 
       <View style={{ gap: space.xs }}>
@@ -124,7 +141,7 @@ export default function DayEdit() {
                 <Text variant="bodySStrong">{e.name}</Text>
                 <Text variant="caption" color="muted">
                   отдых {restLabel(r)}
-                  {it.startWeight ? `, начать с ${kg(it.startWeight)} кг` : e.equipment === 'bodyweight' ? ', свой вес' : ''}
+                  {trackOf(e) === 'time' ? ', на время' : trackOf(e) === 'reps' ? ', свой вес' : it.startWeight ? `, начать с ${kg(it.startWeight)} кг` : ''}
                 </Text>
               </View>
               <View style={styles.plan}>
@@ -138,7 +155,7 @@ export default function DayEdit() {
         />
       </View>
 
-      <Pressable accessibilityRole="button" onPress={() => pickExercises((list) => patch({ items: [...day.items, ...list.map((e): PlanExercise => ({ exerciseId: e.id, sets: 3, repsMin: e.compound ? 6 : 10, repsMax: e.compound ? 10 : 15 }))] }), { exclude: day.items.map((i) => i.exerciseId) })} style={styles.addBtn}>
+      <Pressable accessibilityRole="button" onPress={() => pickExercises((list) => patch({ items: [...day.items, ...list.map((e): PlanExercise => ({ exerciseId: e.id, sets: 3, repsMin: trackOf(e) === 'time' ? 20 : e.compound ? 6 : 10, repsMax: trackOf(e) === 'time' ? 40 : e.compound ? 10 : 15 }))] }), { exclude: day.items.map((i) => i.exerciseId) })} style={styles.addBtn}>
         <Text variant="bodySStrong" style={{ fontFamily: 'Manrope_700Bold' }}>
           + Добавить упражнение
         </Text>
@@ -149,9 +166,9 @@ export default function DayEdit() {
         {item && ex && editing != null ? (
           <>
             <Counter label="Подходы" value={String(item.sets)} input={<NumberInline label="Подходы" width={72} min={1} integer maxLength={1} value={item.sets} onValue={(n) => setItem(editing, { sets: Math.min(8, Math.max(1, Math.round(n))) })} />} onMinus={() => setItem(editing, { sets: Math.max(1, item.sets - 1) })} onPlus={() => setItem(editing, { sets: Math.min(8, item.sets + 1) })} />
-            <Counter label="Повторы от" value={String(item.repsMin)} input={<NumberInline label="Повторы от" width={72} min={1} integer maxLength={3} value={item.repsMin} onValue={(n) => setItem(editing, { repsMin: Math.max(1, Math.round(n)), repsMax: Math.max(item.repsMax, Math.round(n)) })} />} onMinus={() => setItem(editing, { repsMin: Math.max(1, item.repsMin - 1) })} onPlus={() => setItem(editing, { repsMin: item.repsMin + 1, repsMax: Math.max(item.repsMax, item.repsMin + 1) })} />
-            <Counter label="Повторы до" value={String(item.repsMax)} input={<NumberInline label="Повторы до" width={72} min={1} integer maxLength={3} value={item.repsMax} onValue={(n) => setItem(editing, { repsMax: Math.max(item.repsMin, Math.round(n)) })} />} onMinus={() => setItem(editing, { repsMax: Math.max(item.repsMin, item.repsMax - 1) })} onPlus={() => setItem(editing, { repsMax: item.repsMax + 1 })} />
-            {ex.equipment !== 'bodyweight' ? (
+            <Counter label={trackOf(ex) === 'time' ? 'Секунды от' : 'Повторы от'} value={String(item.repsMin)} input={<NumberInline label={trackOf(ex) === 'time' ? 'Секунды от' : 'Повторы от'} width={72} min={1} integer maxLength={3} value={item.repsMin} onValue={(n) => setItem(editing, { repsMin: Math.max(1, Math.round(n)), repsMax: Math.max(item.repsMax, Math.round(n)) })} />} onMinus={() => setItem(editing, { repsMin: Math.max(1, item.repsMin - (trackOf(ex) === 'time' ? 5 : 1)) })} onPlus={() => setItem(editing, { repsMin: item.repsMin + (trackOf(ex) === 'time' ? 5 : 1), repsMax: Math.max(item.repsMax, item.repsMin + (trackOf(ex) === 'time' ? 5 : 1)) })} />
+            <Counter label={trackOf(ex) === 'time' ? 'Секунды до' : 'Повторы до'} value={String(item.repsMax)} input={<NumberInline label={trackOf(ex) === 'time' ? 'Секунды до' : 'Повторы до'} width={72} min={1} integer maxLength={3} value={item.repsMax} onValue={(n) => setItem(editing, { repsMax: Math.max(item.repsMin, Math.round(n)) })} />} onMinus={() => setItem(editing, { repsMax: Math.max(item.repsMin, item.repsMax - (trackOf(ex) === 'time' ? 5 : 1)) })} onPlus={() => setItem(editing, { repsMax: item.repsMax + (trackOf(ex) === 'time' ? 5 : 1) })} />
+            {trackOf(ex) === 'load' ? (
               <Counter label="Стартовый вес, кг" value={kg(item.startWeight ?? 0)} input={<NumberInline label="Стартовый вес, кг" width={72} maxLength={6} value={item.startWeight ?? 0} onValue={(n) => setItem(editing, { startWeight: n })} />} onMinus={() => setItem(editing, { startWeight: Math.max(0, (item.startWeight ?? 0) - (ex.weightStep || 2.5)) })} onPlus={() => setItem(editing, { startWeight: (item.startWeight ?? 0) + (ex.weightStep || 2.5) })} />
             ) : null}
             <Counter

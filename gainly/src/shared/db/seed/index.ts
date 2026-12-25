@@ -1,9 +1,11 @@
 import { getMeta, setMeta } from '../meta';
-import { getStore, type Store, type TableName } from '../store';
+import { getStore, pauseDbNotify, resumeDbNotify, type Store, type TableName } from '../store';
+import type { Exercise } from '../types';
+import { catalogLength, catalogSlice } from './catalog';
 import { BASE_EXERCISES } from './exercises';
 import { BASE_PRODUCTS } from './products';
 
-const SEED_VERSION = 1;
+const SEED_VERSION = 2;
 /** Растёт, когда каталог пересобран: новые продукты добавляются, правки пользователя в «Моё» не трогаются. */
 const CATALOG_VERSION = 2;
 
@@ -19,10 +21,17 @@ async function missing<T extends { id: string }>(
 /** Кладёт встроенные продукты и упражнения при первом запуске (повторно ничего не трогает). */
 export async function ensureSeed(): Promise<void> {
   const store = await getStore();
-  if ((await getMeta<number>('seeded', 0)) < SEED_VERSION) {
+  const seeded = await getMeta<number>('seeded', 0);
+  if (seeded < SEED_VERSION) {
     // Уже существующие записи не трогаем: после восстановления из копии там правки пользователя.
     await store.putMany('products', await missing(store, 'products', BASE_PRODUCTS));
     await store.putMany('exercises', await missing(store, 'exercises', BASE_EXERCISES));
+    if (seeded >= 1) {
+      for (const ex of BASE_EXERCISES) {
+        const cur = await store.get<Exercise>('exercises', ex.id);
+        if (cur && !cur.track && ex.track) await store.put('exercises', { ...cur, track: ex.track });
+      }
+    }
     await setMeta('seeded', SEED_VERSION);
   }
 }
@@ -37,14 +46,18 @@ export function ensureCatalog(): Promise<void> {
   catalogRun ??= (async () => {
     if ((await getMeta<number>('catalogSeeded', 0)) >= CATALOG_VERSION) return;
     // Динамический импорт: 1.7 МБ JSON и 17 тысяч карточек не разбираются, пока открывается корневой экран.
-    const { catalogLength, catalogSlice } = await import('./catalog');
     const store = await getStore();
-    const total = catalogLength();
-    for (let i = 0; i < total; i += 400) {
-      await store.putMany('products', catalogSlice(i, i + 400));
-      await new Promise((r) => setTimeout(r, 0));
+    const total = await catalogLength();
+    pauseDbNotify();
+    try {
+      for (let i = 0; i < total; i += 400) {
+        await store.putMany('products', await catalogSlice(i, i + 400));
+        await new Promise((r) => setTimeout(r, 0));
+      }
+      await setMeta('catalogSeeded', CATALOG_VERSION);
+    } finally {
+      resumeDbNotify();
     }
-    await setMeta('catalogSeeded', CATALOG_VERSION);
   })().finally(() => {
     catalogRun = null;
   });

@@ -17,7 +17,7 @@ import { formatNumber, plural } from '../../shared/lib/format';
 import type { DishItem, FoodEntry, Meal } from '../../shared/db/types';
 import { colors, radius, space } from '../../shared/theme/tokens';
 import { RoundButton } from '../../shared/ui/controls/controls';
-import { ScreenSkeleton } from '../../shared/ui/Blocks/blocks';
+import { QueryError, ScreenSkeleton } from '../../shared/ui/Blocks/blocks';
 import { Screen } from '../../shared/ui/Screen';
 import { Text } from '../../shared/ui/Text';
 import { useToast } from '../../shared/ui/Toast/Toast';
@@ -25,9 +25,11 @@ import { useToast } from '../../shared/ui/Toast/Toast';
 /** 3.1 Питание: дневник дня. */
 export default function Food() {
   const [date, setDate] = useState(today());
-  const { data: diary } = useQuery(() => loadDiary(date), [date]);
+  const { data: diary, error, reload } = useQuery(() => loadDiary(date), [date]);
   const [open, setOpen] = useState<Record<Meal, boolean>>({ breakfast: true, lunch: true, snack: true, dinner: true });
+  const [more, setMore] = useState(false);
   const toast = useToast((s) => s.show);
+  if (error && !diary) return <QueryError message={error} onRetry={reload} />;
   if (!diary) return <ScreenSkeleton blocks={[48, 64, 260, 40, 120, 120]} />;
 
   const isToday = date === today();
@@ -75,9 +77,13 @@ export default function Food() {
           },
         ]
       : []),
-    { label: 'Мои блюда', onPress: () => router.push({ pathname: '/food/search', params: { tab: 'mine', date } }) },
-    { label: 'Новый рецепт', onPress: () => router.push('/food/recipe/new') },
-    { label: 'Свой продукт', onPress: () => router.push('/food/product/new') },
+    ...(more
+      ? [
+          { label: 'Мои блюда', onPress: () => router.push({ pathname: '/food/search', params: { tab: 'mine', date } }) },
+          { label: 'Новый рецепт', onPress: () => router.push('/food/recipe/new') },
+          { label: 'Свой продукт', onPress: () => router.push('/food/product/new') },
+        ]
+      : [{ label: 'Ещё', onPress: () => setMore(true) }]),
   ];
 
   return (

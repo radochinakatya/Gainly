@@ -23,13 +23,13 @@ export default function Scan() {
     if (busy.current) return;
     busy.current = true;
     setCode(data);
-    if (attach === '1') {
-      usePicker.getState().onBarcode?.(data);
-      router.back();
-      return;
-    }
-    setStatus('search');
     try {
+      if (attach === '1') {
+        usePicker.getState().onBarcode?.(data);
+        router.back();
+        return;
+      }
+      setStatus('search');
       let product: Product | undefined | null = await findByBarcode(data);
       if (!product) {
         product = await lookupBarcode(data);
@@ -37,7 +37,6 @@ export default function Scan() {
       }
       if (!product) {
         setStatus('missing');
-        busy.current = false;
         return;
       }
       if (pick === '1') {
@@ -48,6 +47,7 @@ export default function Scan() {
       router.replace({ pathname: '/food/product/[id]', params: { id: product.id, meal, date } });
     } catch {
       setStatus('offline');
+    } finally {
       busy.current = false;
     }
   };
@@ -69,7 +69,7 @@ export default function Scan() {
           <CameraView
             style={StyleSheet.absoluteFill}
             facing="back"
-            barcodeScannerSettings={{ barcodeTypes: ['ean13', 'ean8', 'upc_a', 'upc_e'] }}
+            barcodeScannerSettings={{ barcodeTypes: ['ean13', 'ean8', 'upc_a', 'upc_e', 'code128'] }}
             onBarcodeScanned={status === 'scan' ? ({ data }) => onCode(data) : undefined}
           />
           <View style={styles.frame} pointerEvents="none" />

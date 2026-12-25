@@ -72,13 +72,13 @@ export default function Weights() {
                 </View>
                 <Sparkline values={r.values} color={r.stalled || r.delta === 0 ? colors.disabled : colors.fat} />
                 <Text variant="bodySStrong" style={{ textAlign: 'right', fontFamily: 'Manrope_700Bold', color: r.stalled || r.delta === 0 ? colors.muted : colors.success, width: 64 }}>
-                  {r.stalled || r.delta === 0 ? 'стоит' : `${formatSigned(r.delta, 2).replace(',0', '')} кг`}
+                  {r.stalled || r.delta === 0 ? 'стоит' : `${formatSigned(r.delta, 2).replace(',0', '')} ${r.unit}`}
                 </Text>
               </Pressable>
             ))}
           </View>
           <Text variant="caption" color="muted" style={{ paddingHorizontal: space.xxs }}>
-            Вес меняется только в тренировке: введённые подходы сохраняются как история. ИИ берёт отсюда стартовые веса для плана.
+            Рабочий вес берётся из тренировок. Если занималась без таймера, открой упражнение и запиши подход вручную.
           </Text>
         </>
       )}

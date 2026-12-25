@@ -53,7 +53,7 @@ export default function StepsScreen() {
   return (
     <Page header={<Header title="Шаги" />}>
       <Text variant="bodyS" color="muted" style={{ paddingHorizontal: space.xxs }}>
-        Выбери, откуда брать шаги. Они подтягиваются сами, когда открываешь приложение. Health Connect не нужен.
+        Выбери, откуда брать шаги. Они подтягиваются сами, когда открываешь приложение.
       </Text>
 
       <View style={[styles.card, source === 'samsung' && styles.active]} accessibilityLabel="Samsung Health">
@@ -67,7 +67,7 @@ export default function StepsScreen() {
           {samsung ? SAMSUNG_TEXT[samsung] : 'Проверяю…'}
         </Text>
         <Text variant="caption" color="muted">
-          Приложение просит разрешение у самого Samsung Health, и тот показывает своё окно. Считаются шаги с телефона и часов, как в Samsung Health.
+          Samsung Health передаёт шаги через Health Connect. Gainly запросит только шаги, остальные данные не читает. В Samsung Health открой Настройки → Health Connect и разреши передачу шагов.
         </Text>
         {source === 'samsung' ? (
           <Button label="Отключить" variant="secondary" fullWidth onPress={async () => { await disconnectSteps(); void refresh(); }} />
