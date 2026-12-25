@@ -1,6 +1,6 @@
 {
   "name": "gainly",
-  "version": "1.0.0",
+  "version": "0.5.0",
   "main": "expo-router/entry",
   "dependencies": {
     "@expo-google-fonts/manrope": "^0.4.3",
