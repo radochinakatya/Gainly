@@ -13,7 +13,7 @@
 
 # cmd.exe, чтобы не зависеть от sh в PATH и от кавычек PowerShell.
 SHELL := cmd.exe
-.SHELLFLAGS := /Cwinget install --id GitHub.cli, gh auth login
+.SHELLFLAGS := /C
 .DEFAULT_GOAL := help
 
 # Ветка, с которой разрешён релиз.
