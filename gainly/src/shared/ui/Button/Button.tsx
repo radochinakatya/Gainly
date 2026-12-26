@@ -1,6 +1,7 @@
 import {
   Pressable,
   StyleSheet,
+  View,
   type PressableProps,
   type StyleProp,
   type ViewStyle,
@@ -38,6 +39,7 @@ export function Button({
   fullWidth = false,
   disabled = false,
   style,
+  onPress,
   ...props
 }: ButtonProps) {
   const c = buttonColors[variant];
@@ -49,7 +51,10 @@ export function Button({
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ disabled: isDisabled, busy: loading }}
+      collapsable={false}
       disabled={isDisabled}
+      {...props}
+      onPress={onPress}
       style={({ pressed }) => [
         styles.base,
         sizeStyles[size],
@@ -60,10 +65,11 @@ export function Button({
         disabled && styles.disabled,
         style,
       ]}
-      {...props}
     >
       {LeftIcon && (
-        <LeftIcon size={iconSize[size]} color={c.fg} weight={loading ? 'bold' : 'regular'} />
+        <View pointerEvents="none">
+          <LeftIcon size={iconSize[size]} color={c.fg} weight={loading ? 'bold' : 'regular'} />
+        </View>
       )}
 
       <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} variant={size === 'sm' ? 'bodySStrong' : 'bodyStrong'} style={{ color: c.fg }}>

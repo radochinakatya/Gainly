@@ -286,7 +286,7 @@ if (-not $Clean -and $androidReady -and ((Read-StampFile $prebuildStamp) -eq $pr
   Write-Log 'expo prebuild'
   $env:EXPO_NO_TELEMETRY = '1'
   $env:CI = '1'
-  npx expo prebuild --platform android --clean --no-install
+  & node (Join-Path $Root 'node_modules\expo\bin\cli') prebuild --platform android --clean --no-install
   Exit-IfFailed 'expo prebuild'
   Set-Content -LiteralPath $prebuildStamp -Value $prebuildHash -Encoding ascii
 }

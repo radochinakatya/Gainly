@@ -4,6 +4,7 @@ import type { DayKey, Dish, DishItem, FoodEntry, Meal, MealFeeling, Product, Rec
 import { addDays, today } from '../../shared/lib/dates';
 import { uid } from '../../shared/lib/id';
 import { recipePer100 } from '../../shared/lib/macros';
+import { compareRu } from '../../shared/lib/compareRu';
 import { searchRank } from './lib/searchText';
 import type { FoodItem } from './types';
 
@@ -57,7 +58,7 @@ async function productIndex(): Promise<ProductIndex[]> {
       .then((rows) => {
         const list = rows
           .map((r) => ({ id: r.id, name: String(r.name ?? ''), ...(r.brand ? { brand: String(r.brand) } : {}) }))
-          .sort((a, b) => a.name.localeCompare(b.name, 'ru'));
+          .sort((a, b) => compareRu(a.name, b.name));
         cache = { store, stamp, count, list };
         return list;
       })

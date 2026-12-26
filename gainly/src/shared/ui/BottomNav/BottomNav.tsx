@@ -36,7 +36,7 @@ export function BottomNav({ state, navigateToTab, insets, onAdd }: BottomTabBarP
   ));
   const activeName = state.routes[state.index]?.name ?? 'index';
   return (
-    <View style={[styles.wrap, { bottom: Math.max(insets.bottom, space.sm) }]}>
+    <View pointerEvents="box-none" collapsable={false} style={[styles.wrap, { bottom: Math.max(insets.bottom, space.sm) }]}>
       <View style={styles.bar} accessibilityRole="tablist" accessibilityLabel="Основное меню">
         {items.slice(0, 2)}
         <View style={styles.item} />
@@ -50,8 +50,8 @@ export function BottomNav({ state, navigateToTab, insets, onAdd }: BottomTabBarP
 }
 
 const styles = StyleSheet.create({
-  wrap: { position: 'absolute', left: space.md, right: space.md, alignItems: 'center' },
+  wrap: { elevation: 12, position: 'absolute', left: space.md, right: space.md, zIndex: 4, alignItems: 'center', paddingTop: 32 },
   bar: { backgroundColor: colors.nav, borderRadius: radius.xl, flexDirection: 'row', alignSelf: 'stretch', height: 64 },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, minHeight: 44 },
-  fab: { backgroundColor: colors.accent, borderRadius: radius.full, borderWidth: 4, borderColor: colors.bg, position: 'absolute', top: -32, alignItems: 'center', justifyContent: 'center', width: 64, height: 64 },
+  fab: { backgroundColor: colors.accent, borderRadius: radius.full, borderWidth: 4, borderColor: colors.bg, position: 'absolute', top: 0, alignItems: 'center', justifyContent: 'center', width: 64, height: 64 },
 });

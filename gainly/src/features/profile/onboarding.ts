@@ -24,12 +24,8 @@ type Store = { draft: Draft; set: (patch: Partial<Draft>) => void; setLifestyle:
 const INITIAL: Draft = { name: '', sex: 'f', birthYear: null, heightCm: null, weightKg: null, lifestyle: DEFAULT_LIFESTYLE, goal: 'cut', deficit: DEFAULT_DEFICIT, consent: false };
 const DRAFT_KEY = 'onboardingDraft';
 
-let draftTimer: ReturnType<typeof setTimeout> | undefined;
 const persistDraft = (draft: Draft) => {
-  if (draftTimer) clearTimeout(draftTimer);
-  draftTimer = setTimeout(() => {
-    void setMeta(DRAFT_KEY, draft).catch(() => undefined);
-  }, 250);
+  void setMeta(DRAFT_KEY, draft).catch(() => undefined);
 };
 
 export const useOnboarding = create<Store>((set) => ({
@@ -47,7 +43,6 @@ export const useOnboarding = create<Store>((set) => ({
       return { draft };
     }),
   reset: () => {
-    if (draftTimer) clearTimeout(draftTimer);
     set({ draft: INITIAL });
     void deleteMeta(DRAFT_KEY).catch(() => undefined);
   },

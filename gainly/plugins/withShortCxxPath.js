@@ -30,7 +30,10 @@ module.exports = function withShortCxxPath(config) {
 // gainlyShortCxxLibs
 subprojects { sub ->
     sub.plugins.withId('com.android.library') {
-        sub.android.externalNativeBuild.cmake.buildStagingDirectory("${cxxRoot}/" + sub.name)
+        def androidExt = sub.extensions.findByName('android')
+        if (androidExt?.externalNativeBuild?.cmake != null) {
+            androidExt.externalNativeBuild.cmake.buildStagingDirectory("${cxxRoot}/" + sub.name)
+        }
     }
 }
 `;

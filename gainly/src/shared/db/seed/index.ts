@@ -48,10 +48,14 @@ export function ensureCatalog(): Promise<void> {
     // Динамический импорт: 1.7 МБ JSON и 17 тысяч карточек не разбираются, пока открывается корневой экран.
     const store = await getStore();
     const total = await catalogLength();
+    const have = new Set((await store.listIndex('products')).map((r) => r.id));
     pauseDbNotify();
     try {
       for (let i = 0; i < total; i += 400) {
-        await store.putMany('products', await catalogSlice(i, i + 400));
+        // Уже лежащие карточки не перезаписываем: там могут быть правки пользователя.
+        const slice = (await catalogSlice(i, i + 400)).filter((p) => !have.has(p.id));
+        await store.putMany('products', slice);
+        for (const p of slice) have.add(p.id);
         await new Promise((r) => setTimeout(r, 0));
       }
       await setMeta('catalogSeeded', CATALOG_VERSION);

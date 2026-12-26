@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
-import { useEffect, useState, type ReactNode } from 'react';
-import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { type ReactNode } from 'react';
+import { ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { ArrowLeftIcon } from 'phosphor-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, space } from '../../theme/tokens';
@@ -60,43 +60,40 @@ type PageProps = {
   tabbar?: boolean;
 };
 
-/** Экран-страница: фон, безопасные зоны, прокрутка, клавиатура и закреплённая внизу кнопка. */
+/** Экран-страница: фон, безопасные зоны, прокрутка и кнопка внизу. */
 export function Page({ header, children, bottom, scroll = true, gap = space.sm, contentStyle, tabbar }: PageProps) {
   const insets = useSafeAreaInsets();
-  // Пока открыта клавиатура, закреплённая кнопка не нужна: на Android она поднималась и закрывала поля ввода.
-  const [keyboard, setKeyboard] = useState(false);
-  useEffect(() => {
-    const show = Keyboard.addListener('keyboardDidShow', () => setKeyboard(true));
-    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboard(false));
-    return () => {
-      show.remove();
-      hide.remove();
-    };
-  }, []);
-  const [bottomH, setBottomH] = useState(96);
-  const bottomOffset = Math.max(insets.bottom, space.sm) + space.xs;
-  const reserve = bottom ? bottomH + bottomOffset + space.md : tabbar ? 120 : insets.bottom + space.lg;
+  const reserve = tabbar ? 120 : insets.bottom + space.lg;
+  const footerPad = Math.max(insets.bottom, space.sm) + space.xs;
   const body = (
-    <View style={[styles.content, !scroll && styles.grow, { gap, paddingBottom: reserve }, contentStyle]}>
+    <View style={[styles.content, !scroll && styles.grow, { gap, paddingBottom: bottom != null ? space.md : reserve }, contentStyle]}>
       {header}
       {children}
     </View>
   );
+  const footer = bottom ? (
+    <View collapsable={false} style={[styles.bottom, { paddingBottom: footerPad }]}>
+      {bottom}
+    </View>
+  ) : null;
+
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.fill}>
+    <View style={[styles.fill, { paddingTop: insets.top + space.xs }]}>
       {scroll ? (
-        <ScrollView style={styles.fill} contentContainerStyle={{ paddingTop: insets.top + space.xs }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <ScrollView
+          style={styles.fill}
+          contentContainerStyle={{ flexGrow: 1 }}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          showsVerticalScrollIndicator={false}
+        >
           {body}
         </ScrollView>
       ) : (
-        <View style={[styles.fill, { paddingTop: insets.top + space.xs }]}>{body}</View>
+        body
       )}
-      {bottom && !keyboard ? (
-        <View onLayout={(e) => setBottomH(Math.round(e.nativeEvent.layout.height))} style={[styles.bottom, { bottom: bottomOffset }]}>
-          {bottom}
-        </View>
-      ) : null}
-    </KeyboardAvoidingView>
+      {footer}
+    </View>
   );
 }
 
@@ -107,5 +104,5 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: space.xs, minHeight: 48 },
   side: { justifyContent: 'center', width: 48, height: 48 },
   center: { flex: 1, alignItems: 'center' },
-  bottom: { position: 'absolute', left: space.md, right: space.md, gap: space.xs },
+  bottom: { backgroundColor: colors.bg, gap: space.xs, paddingHorizontal: space.md, paddingTop: space.xs },
 });

@@ -4,6 +4,7 @@ import * as Crypto from 'expo-crypto';
 import { File, Paths } from 'expo-file-system';
 import * as IntentLauncher from 'expo-intent-launcher';
 import { Platform } from 'react-native';
+import { saveAutoBackup } from '../data/backup';
 import { parseSha256, UpdateError, type AppRelease } from './github';
 
 const APK_MIME = 'application/vnd.android.package-archive';
@@ -33,6 +34,7 @@ async function expectedSha256(release: AppRelease): Promise<string | undefined> 
 /** Скачивает APK релиза в кэш, сверяет SHA-256 если он опубликован, и открывает системный установщик. */
 export async function downloadAndInstall(release: AppRelease, onProgress?: (ratio: number) => void): Promise<void> {
   if (Platform.OS !== 'android') throw new UpdateError('apk', 'Установка обновления доступна на Android');
+  await saveAutoBackup();
   const dest = new File(Paths.cache, release.apk.name);
   const file = await File.downloadFileAsync(release.apk.url, dest, {
     idempotent: true,

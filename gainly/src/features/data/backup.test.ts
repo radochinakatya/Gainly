@@ -4,7 +4,7 @@ import { getStore, setStore } from '../../shared/db/store';
 import type { FoodEntry, Product } from '../../shared/db/types';
 import { ensureSeed } from '../../shared/db/seed';
 import { saveProfile, getProfile } from '../profile/repo';
-import { backupFileName, BackupError, buildBackup, dataStats, parseBackup, restoreBackup, wipeAll } from './backup';
+import { backupFileName, BackupError, buildBackup, dataStats, parseBackup, restoreAutoBackupIfNeeded, restoreBackup, saveAutoBackup, wipeAll } from './backup';
 
 const entry: FoodEntry = { id: 'e1', date: '2026-10-29', meal: 'lunch', createdAt: '2026-10-29T10:00:00Z', kind: 'product', refId: 'p', name: 'Творог', unit: 'g', grams: 200, per100: { kcal: 121, protein: 17, fat: 5, carbs: 3, fiber: 0 } };
 
@@ -81,5 +81,24 @@ describe('проверка файла перед восстановлением'
     expect(() => parseBackup('{}')).toThrow();
     expect(await (await getStore()).count('foodEntries')).toBe(1);
     expect(await getMeta(META.profile, null)).not.toBeNull();
+  });
+});
+
+describe('локальная копия на случай обновления', () => {
+  it('возвращает профиль и дневник, если после обновления база пустая', async () => {
+    await saveAutoBackup();
+    await (await getStore()).restore({});
+    await ensureSeed();
+    expect(await getProfile()).toBeNull();
+    expect(await restoreAutoBackupIfNeeded()).toBe(true);
+    expect((await getProfile())?.name).toBe('Анна');
+    expect(await (await getStore()).get('foodEntries', 'e1')).toEqual(entry);
+  });
+
+  it('после «удалить всё» автокопия не возвращает старые данные', async () => {
+    await saveAutoBackup();
+    await wipeAll();
+    expect(await restoreAutoBackupIfNeeded()).toBe(false);
+    expect(await getProfile()).toBeNull();
   });
 });

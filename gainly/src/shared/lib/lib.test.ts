@@ -1,6 +1,7 @@
 import { addDays, dayKey, diffDays, formatDay, mmss, relativeDay, weekDays, weekdayIndex, weekStart } from './dates';
 import { formatNum, formatNumber, formatSigned, plural } from './format';
 import { checkKcal, recipePer100, scale, sum, ZERO } from './macros';
+import { compareRu } from './compareRu';
 import { parseNumber, round } from './parseNumber';
 
 describe('format', () => {
@@ -48,6 +49,8 @@ describe('parseNumber', () => {
   it('понимает запятую и точку, отбрасывает мусор', () => {
     expect(parseNumber('61,4')).toBe(61.4);
     expect(parseNumber(' 61.4 ')).toBe(61.4);
+    expect(parseNumber('61.4.')).toBe(61.4);
+    expect(parseNumber('61.')).toBe(61);
     expect(parseNumber('abc')).toBeNull();
     expect(parseNumber('')).toBeNull();
     expect(parseNumber('.')).toBeNull();
@@ -76,5 +79,11 @@ describe('macros', () => {
     const items = [{ per100: { kcal: 100, protein: 10, fat: 1, carbs: 5, fiber: 0 }, grams: 400 }];
     expect(recipePer100(items, 400).kcal).toBe(100);
     expect(recipePer100(items, 200).kcal).toBe(200); // вода ушла: плотнее
+  });
+});
+
+describe('compareRu', () => {
+  it('сортирует русские названия без localeCompare', () => {
+    expect(['Яблоко', 'Абрикос', 'Банан'].sort(compareRu)).toEqual(['Абрикос', 'Банан', 'Яблоко']);
   });
 });

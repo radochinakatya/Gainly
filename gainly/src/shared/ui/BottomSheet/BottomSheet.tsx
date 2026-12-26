@@ -21,7 +21,7 @@ export function BottomSheet({ visible, onClose, title, handle, children }: Props
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.fill}>
         <Pressable style={styles.overlay} onPress={onClose} accessibilityLabel="Закрыть" accessibilityRole="button" />
-        <View style={[styles.sheet, { paddingBottom: Math.max(bottom, space.md) + space.xs }]} accessibilityViewIsModal>
+        <View collapsable={false} style={[styles.sheet, { paddingBottom: Math.max(bottom, space.md) + space.xs }]} accessibilityViewIsModal>
           {handle ? <View style={styles.handle} /> : null}
           {title ? (
             <View style={styles.head}>
@@ -42,8 +42,8 @@ export function BottomSheet({ visible, onClose, title, handle, children }: Props
 
 const styles = StyleSheet.create({
   fill: { flex: 1, justifyContent: 'flex-end' },
-  overlay: { ...(StyleSheet.absoluteFill as object), backgroundColor: colors.overlay },
-  sheet: { backgroundColor: colors.bg, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, maxHeight: '90%', paddingTop: space.lg - space.xs, paddingHorizontal: space.md },
+  overlay: { backgroundColor: colors.overlay, flex: 1 },
+  sheet: { backgroundColor: colors.bg, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, elevation: 8, zIndex: 2, maxHeight: '90%', paddingTop: space.lg - space.xs, paddingHorizontal: space.md },
   handle: { backgroundColor: colors.track, borderRadius: radius.full, alignSelf: 'center', width: 40, height: 4, marginBottom: space.xs },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.md },
   close: { backgroundColor: colors.surface, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', width: 40, height: 40 },

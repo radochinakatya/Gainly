@@ -1,7 +1,10 @@
-/** «61,4» и «61.4» → 61.4; пустое и мусор → null. */
+/** «61,4», «61.4» и «61.4.» → 61.4; пустое и мусор → null. */
 export function parseNumber(text: string): number | null {
-  const t = text.replace(',', '.').replace(/\s/g, '');
-  if (t === '' || t === '.' || t === '-' || !/^-?\d*\.?\d*$/.test(t)) return null;
+  let t = text.replace(/,/g, '.').replace(/\s/g, '');
+  const firstDot = t.indexOf('.');
+  if (firstDot >= 0) t = t.slice(0, firstDot + 1) + t.slice(firstDot + 1).replace(/\./g, '');
+  if (t.endsWith('.')) t = t.slice(0, -1);
+  if (t === '' || t === '-' || !/^-?\d+(\.\d+)?$/.test(t)) return null;
   const n = Number(t);
   return Number.isFinite(n) ? n : null;
 }

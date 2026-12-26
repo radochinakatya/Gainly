@@ -7,6 +7,7 @@ import { exerciseHistory } from '../../features/workouts/lib/training';
 import { useExercisePicker } from '../../features/workouts/picker';
 import { createExercise, finishedWorkouts, listExercises } from '../../features/workouts/repo';
 import { useQuery } from '../../shared/hooks/useQuery';
+import { compareRu } from '../../shared/lib/compareRu';
 import { EQUIPMENT_LABEL, MUSCLE_LABEL, MUSCLE_TINT } from '../../shared/db/seed/exercises';
 import type { Equipment, Exercise, Muscle } from '../../shared/db/types';
 import { colors, radius, space } from '../../shared/theme/tokens';
@@ -39,7 +40,7 @@ export default function ExercisePicker() {
     return m;
   }, [all, workouts]);
 
-  const list = useMemo(() => (all ?? []).filter((e) => (group === 'all' || e.muscle === group) && (!query.trim() || normText(e.name).includes(normText(query)))).sort((a, b) => Number(best.has(b.id)) - Number(best.has(a.id)) || a.name.localeCompare(b.name, 'ru')), [all, group, query, best]);
+  const list = useMemo(() => (all ?? []).filter((e) => (group === 'all' || e.muscle === group) && (!query.trim() || normText(e.name).includes(normText(query)))).sort((a, b) => Number(best.has(b.id)) - Number(best.has(a.id)) || compareRu(a.name, b.name)), [all, group, query, best]);
 
   const toggle = (id: string) => setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
   const done = () => {

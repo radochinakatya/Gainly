@@ -10,17 +10,18 @@ import * as Notifications from 'expo-notifications';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { Component, useEffect, useState, type ReactNode } from 'react';
-import { AppState } from 'react-native';
-import { syncSteps } from '../features/steps/steps';
+import { AppState, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { syncSteps } from '../features/steps/steps';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { restoreAutoBackupIfNeeded, saveAutoBackup } from '../features/data/backup';
+import { warmProducts } from '../features/nutrition/repo';
 import { hydrateOnboarding } from '../features/profile/onboarding';
 import { getProfile, isProfileValid } from '../features/profile/repo';
 import { useSession } from '../features/workouts/session';
 import { installSqlite } from '../shared/db/client';
 import { getAppSettings } from '../shared/db/meta';
 import { ensureCatalog, ensureSeed } from '../shared/db/seed';
-import { warmProducts } from '../features/nutrition/repo';
 import { getStore } from '../shared/db/store';
 import { useQuery } from '../shared/hooks/useQuery';
 import { configureNotifications, syncReminders } from '../shared/lib/notifications';
@@ -43,7 +44,7 @@ class RootErrorBoundary extends Component<{ children: ReactNode }, { error: Erro
   render() {
     if (!this.state.error) return this.props.children;
     return (
-      <GestureHandlerRootView
+      <View
         style={{
           backgroundColor: colors.bg,
           flex: 1,
@@ -56,7 +57,7 @@ class RootErrorBoundary extends Component<{ children: ReactNode }, { error: Erro
         <Text color="muted" style={{ textAlign: 'center' }}>
           {this.state.error.message}
         </Text>
-      </GestureHandlerRootView>
+      </View>
     );
   }
 }
@@ -77,7 +78,9 @@ function useBootstrap() {
       try {
         await getStore();
         await ensureSeed();
+        await restoreAutoBackupIfNeeded();
         await hydrateOnboarding();
+        void saveAutoBackup();
         void ensureCatalog().then(warmProducts);
         await useSession.getState().load();
         configureNotifications();
@@ -105,6 +108,7 @@ function useStepsSync() {
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => {
       if (s === 'active') void syncSteps();
+      if (s === 'background' || s === 'inactive') void saveAutoBackup();
     });
     return () => sub.remove();
   }, []);
@@ -128,8 +132,9 @@ function OnboardingGate() {
   const { data: profile, loading } = useQuery(getProfile);
   const inOnboarding = segments[0] === 'onboarding';
   useEffect(() => {
-    if (!loading && profile !== undefined && !isProfileValid(profile) && !inOnboarding)
-      router.replace('/onboarding/about');
+    if (loading || profile === undefined || isProfileValid(profile) || inOnboarding) return;
+    const id = requestAnimationFrame(() => router.replace('/onboarding/about'));
+    return () => cancelAnimationFrame(id);
   }, [loading, profile, inOnboarding]);
   return null;
 }
@@ -154,13 +159,13 @@ export default function RootLayout() {
   if (!loaded) return null;
   if (bootError) {
     return (
-      <GestureHandlerRootView style={{ backgroundColor: colors.bg, flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 }}>
+      <View style={{ backgroundColor: colors.bg, flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 }}>
         <Text variant="h2">Не удалось открыть данные</Text>
         <Text color="muted" style={{ textAlign: 'center' }}>
           {bootError}
         </Text>
         <Button label="Повторить" onPress={retry} />
-      </GestureHandlerRootView>
+      </View>
     );
   }
 

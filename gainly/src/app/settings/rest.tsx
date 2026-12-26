@@ -5,6 +5,7 @@ import type { RestSettings } from '../../shared/db/types';
 import { restFor } from '../../features/workouts/lib/training';
 import { listExercises } from '../../features/workouts/repo';
 import { useQuery } from '../../shared/hooks/useQuery';
+import { compareRu } from '../../shared/lib/compareRu';
 import { mmss } from '../../shared/lib/dates';
 import { plural } from '../../shared/lib/format';
 import { colors, radius, space } from '../../shared/theme/tokens';
@@ -36,7 +37,7 @@ export default function RestScreen() {
   const squat = exercises.find((e) => e.id === 'ex-squat') ?? exercises.find((e) => e.compound);
   const custom = Object.entries(rest.custom)
     .map(([id, sec]) => ({ id, sec, name: exercises.find((e) => e.id === id)?.name ?? id }))
-    .sort((a, b) => a.name.localeCompare(b.name, 'ru'));
+    .sort((a, b) => compareRu(a.name, b.name));
 
   return (
     <Page header={<Header title="Таймер отдыха" />}>

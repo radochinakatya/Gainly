@@ -25,9 +25,16 @@ export class SqliteStore implements Store {
   private constructor(private readonly db: SQLite.SQLiteDatabase) {}
 
   static async open(name = 'gainly.db'): Promise<SqliteStore> {
+    await snapshotDatabase(name);
     const db = await SQLite.openDatabaseAsync(name);
     await db.execAsync('PRAGMA journal_mode = WAL;');
-    await migrate(db);
+    try {
+      await migrate(db);
+    } catch (e) {
+      await db.closeAsync().catch(() => undefined);
+      await restoreDatabaseSnapshot(name);
+      throw e;
+    }
     return new SqliteStore(db);
   }
 
@@ -112,6 +119,31 @@ export class SqliteStore implements Store {
 async function tableColumns(db: SQLite.SQLiteDatabase, table: string) {
   const rows = await db.getAllAsync<{ name: string }>(`PRAGMA table_info(${q(table)})`);
   return new Set(rows.map((r) => r.name));
+}
+
+/** Копия файла базы до миграции: если схема не применилась, данные можно вернуть. */
+async function snapshotDatabase(name: string) {
+  try {
+    const src = await SQLite.openDatabaseAsync(name);
+    const dest = await SQLite.openDatabaseAsync(`${name}.pre-migrate`);
+    await SQLite.backupDatabaseAsync({ sourceDatabase: src, destDatabase: dest });
+    await src.closeAsync();
+    await dest.closeAsync();
+  } catch {
+    /* первый запуск или среда без файлов базы */
+  }
+}
+
+async function restoreDatabaseSnapshot(name: string) {
+  try {
+    const bak = await SQLite.openDatabaseAsync(`${name}.pre-migrate`);
+    const dest = await SQLite.openDatabaseAsync(name);
+    await SQLite.backupDatabaseAsync({ sourceDatabase: bak, destDatabase: dest });
+    await bak.closeAsync();
+    await dest.closeAsync();
+  } catch {
+    /* снимка нет */
+  }
 }
 
 async function migrate(db: SQLite.SQLiteDatabase) {

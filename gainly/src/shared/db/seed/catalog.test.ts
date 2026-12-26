@@ -1,7 +1,7 @@
 import { MemoryStore } from '../memoryStore';
-import { setStore } from '../store';
+import { getStore, setStore } from '../store';
 import type { Product } from '../types';
-import { getMeta } from '../meta';
+import { getMeta, setMeta } from '../meta';
 import { searchProducts } from '../../../features/nutrition/repo';
 import { buildBackup } from '../../../features/data/backup';
 import { catalogId, getCatalogProducts } from './catalog';
@@ -32,6 +32,16 @@ describe('встроенный каталог продуктов', () => {
       expect((await searchProducts(q)).length).toBeGreaterThan(0);
     await ensureSeed();
     await ensureCatalog();
+  });
+  it('повторная загрузка каталога не затирает правку продукта', async () => {
+    await ensureSeed();
+    await ensureCatalog();
+    const store = await getStore();
+    const [first] = await store.query<Product>('products', { eq: { source: 'catalog' }, limit: 1 });
+    await store.put('products', { ...first, name: 'Моя правка' });
+    await setMeta('catalogSeeded', 0);
+    await ensureCatalog();
+    expect((await store.get<Product>('products', first.id))?.name).toBe('Моя правка');
   });
   it('резервная копия не раздувается каталогом', async () => {
     await ensureSeed();

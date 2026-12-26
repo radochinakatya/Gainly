@@ -1,8 +1,10 @@
+import { File, Paths } from 'expo-file-system';
 import { getMeta, META, setMeta } from '../../shared/db/meta';
 import { ensureCatalog, ensureSeed } from '../../shared/db/seed';
 import { getStore, TABLE_NAMES, type Doc, type TableName } from '../../shared/db/store';
-import type { AppSettings, ProgressPhoto } from '../../shared/db/types';
+import type { AppSettings, Product, Profile, ProgressPhoto } from '../../shared/db/types';
 import { materializePhotos, photoForBackup } from '../progress/photos';
+import { getProfile } from '../profile/repo';
 
 export const BACKUP_VERSION = 1;
 
@@ -13,10 +15,21 @@ export class BackupError extends Error {}
 /** Данные, которые не нужно возить между телефонами. Активная тренировка и флаг справочников восстановятся сами. */
 const SKIP_META = new Set<string>([META.activeWorkout, META.seeded, 'catalogSeeded']);
 
+async function backupProducts(): Promise<Product[]> {
+  const store = await getStore();
+  const ids = (await store.listIndex('products')).filter((r) => r.source !== 'catalog').map((r) => r.id);
+  const rows = await Promise.all(ids.map((id) => store.get<Product>('products', id)));
+  return rows.filter((p): p is Product => !!p);
+}
+
 export async function buildBackup(now = new Date()): Promise<Backup> {
-  const dump = await (await getStore()).dump();
+  const store = await getStore();
   const tables: Backup['tables'] = {};
-  for (const t of TABLE_NAMES) tables[t] = t === 'meta' ? dump.meta.filter((d) => !SKIP_META.has(d.id)) : t === 'products' ? dump.products.filter((p) => (p as { source?: string }).source !== 'catalog') : dump[t];
+  for (const t of TABLE_NAMES) {
+    if (t === 'products') tables.products = await backupProducts();
+    else if (t === 'meta') tables.meta = (await store.query('meta')).filter((d) => !SKIP_META.has(d.id));
+    else tables[t] = await store.query(t);
+  }
   if (tables.photos) {
     tables.photos = await Promise.all(
       (tables.photos as ProgressPhoto[]).map(async (p) => ({ ...p, data: await photoForBackup(p.data) })),
@@ -53,6 +66,7 @@ export async function restoreBackup(b: Backup) {
   await ensureSeed();
   void ensureCatalog();
   await materializePhotos();
+  await saveAutoBackup();
 }
 
 /** «Удалить все данные»: БД пустая, справочники на месте, дальше приложение отправит в онбординг. */
@@ -60,6 +74,54 @@ export async function wipeAll() {
   await (await getStore()).restore({});
   await ensureSeed();
   void ensureCatalog();
+  clearAutoBackup();
+}
+
+const AUTO_BACKUP = 'gainly-autobackup.json';
+const autoBackupFile = () => new File(Paths.document, AUTO_BACKUP);
+
+const backupHasUserData = (b: Backup) => {
+  const meta = b.tables.meta ?? [];
+  const profile = meta.find((d) => d.id === META.profile) as { value?: Profile } | undefined;
+  return !!profile?.value?.name || (b.tables.foodEntries?.length ?? 0) > 0 || (b.tables.workouts?.length ?? 0) > 0 || (b.tables.measurements?.length ?? 0) > 0;
+};
+
+/** Пишет локальную копию в документы приложения: обновление APK её не стирает. */
+export async function saveAutoBackup() {
+  try {
+    const file = autoBackupFile();
+    file.create({ overwrite: true });
+    file.write(JSON.stringify(await buildBackup()));
+  } catch {
+    /* в тестах или без файловой системы копия просто не пишется */
+  }
+}
+
+export function clearAutoBackup() {
+  try {
+    const file = autoBackupFile();
+    if (file.exists) file.delete();
+  } catch {
+    /* файла уже нет */
+  }
+}
+
+/**
+ * Если после обновления профиль пропал, а локальная копия на месте — возвращаем данные.
+ * Намеренное «удалить всё» сначала стирает эту копию, поэтому пустой старт не откатывается.
+ */
+export async function restoreAutoBackupIfNeeded() {
+  try {
+    if (await getProfile()) return false;
+    const file = autoBackupFile();
+    if (!file.exists) return false;
+    const backup = parseBackup(await file.text());
+    if (!backupHasUserData(backup)) return false;
+    await restoreBackup(backup);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export type DataStats = { bytes: number; entries: number; workouts: number; measurements: number };

@@ -19,7 +19,7 @@ export function SheetRoute({ title, handle, children, onClose, gap = space.md }:
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.fill}>
       <Pressable style={styles.overlay} onPress={close} accessibilityRole="button" accessibilityLabel="Закрыть" />
-      <View style={[styles.sheet, { paddingBottom: Math.max(bottom, space.md) + space.xs }]} accessibilityViewIsModal>
+      <View collapsable={false} style={[styles.sheet, { paddingBottom: Math.max(bottom, space.md) + space.xs }]} accessibilityViewIsModal>
         {handle ? <View style={styles.handle} /> : null}
         {title ? (
           <View style={styles.head}>
@@ -47,8 +47,8 @@ export function closeThen(href: Parameters<typeof router.push>[0]) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1, justifyContent: 'flex-end' },
-  overlay: { ...(StyleSheet.absoluteFill as object), backgroundColor: colors.overlay },
-  sheet: { backgroundColor: colors.bg, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, maxHeight: '92%', paddingTop: space.sm, paddingHorizontal: space.md },
+  overlay: { backgroundColor: colors.overlay, flex: 1 },
+  sheet: { backgroundColor: colors.bg, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, elevation: 8, zIndex: 2, maxHeight: '92%', paddingTop: space.sm, paddingHorizontal: space.md },
   handle: { backgroundColor: colors.track, borderRadius: radius.full, alignSelf: 'center', width: 40, height: 4, marginBottom: space.xs },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginVertical: space.sm },
   close: { backgroundColor: colors.surface, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', width: 40, height: 40 },
