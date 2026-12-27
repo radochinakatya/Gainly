@@ -28,6 +28,9 @@ import OnboardingNorm from '../app/onboarding/norm';
 import ProductScreen from '../app/food/product/[id]';
 import Settings from '../app/settings';
 import ChangelogScreen from '../app/settings/changelog';
+import GuideScreen from '../app/settings/guide';
+import { LaunchNotes } from '../features/update/LaunchNotes';
+import { META, setMeta } from '../shared/db/meta';
 import WorkoutDone from '../app/workouts/done';
 
 const { router, __state } = ExpoRouter as unknown as { router: Record<string, jest.Mock>; __state: { params: Record<string, string> } };
@@ -578,9 +581,24 @@ describe('профиль 5.3', () => {
 
   it('список изменений показывает текущую версию и прячет более новую', async () => {
     await render(<ChangelogScreen />);
-    expect((await screen.findAllByText('Что нового')).length).toBeGreaterThan(0);
+    expect(await screen.findAllByText('Что нового')).toHaveLength(1);
     expect(screen.getByText('2.0.0')).toBeTruthy();
     expect(screen.queryByText('2.1.0')).toBeNull();
     expect(screen.getByText(/уже сохранённый продукт FatSecret/)).toBeTruthy();
+  });
+
+  it('руководство не повторяет заголовок экрана', async () => {
+    await render(<GuideScreen />);
+    expect(await screen.findAllByText('Как пользоваться')).toHaveLength(1);
+    expect(screen.queryByText('Как пользоваться Gainly')).toBeNull();
+    expect(screen.getByText('Питание')).toBeTruthy();
+  });
+
+  it('окно после обновления показывает «Что нового» один раз', async () => {
+    await seedUser();
+    await setMeta(META.lastSeenVersion, '1.3.0');
+    await render(<LaunchNotes />);
+    expect(await screen.findAllByText('Что нового')).toHaveLength(1);
+    expect(screen.getByText('2.0.0')).toBeTruthy();
   });
 });

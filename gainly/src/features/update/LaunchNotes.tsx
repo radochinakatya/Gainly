@@ -7,7 +7,7 @@ import { colors, radius, space } from '../../shared/theme/tokens';
 import { Button } from '../../shared/ui/Button';
 import { MarkdownLite } from '../../shared/ui/MarkdownLite/MarkdownLite';
 import { Text } from '../../shared/ui/Text';
-import { CHANGELOG, changelogUntil, shouldShowChangelog } from './docs';
+import { CHANGELOG, changelogUntil, shouldShowChangelog, withoutDocTitle } from './docs';
 import { currentAppVersion } from './install';
 
 /** После обновления один раз показывает список изменений. На первой установке молчит. */
@@ -35,7 +35,7 @@ export function LaunchNotes() {
         <View style={styles.card}>
           <Text variant="h2">Что нового</Text>
           <ScrollView style={{ maxHeight: 360 }}>
-            <MarkdownLite text={changelogUntil(CHANGELOG, version) || CHANGELOG} />
+            <MarkdownLite text={withoutDocTitle(changelogUntil(CHANGELOG, version) || CHANGELOG)} />
           </ScrollView>
           <Button label="Понятно" size="lg" fullWidth onPress={() => void close()} />
           <Pressable accessibilityRole="button" onPress={() => { void close(); router.push('/settings/changelog'); }}>

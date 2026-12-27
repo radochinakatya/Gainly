@@ -3,6 +3,18 @@ import GUIDE from '../../../GUIDE.md';
 
 export { CHANGELOG, GUIDE };
 
+/** Убирает верхний заголовок markdown: на экране он уже есть в шапке. */
+export function withoutDocTitle(text: string): string {
+  const lines = text.replace(/\r\n/g, '\n').split('\n');
+  let i = 0;
+  while (i < lines.length && !lines[i].trim()) i += 1;
+  if (i < lines.length && lines[i].startsWith('# ') && !lines[i].startsWith('## ')) {
+    lines.splice(i, 1);
+    while (i < lines.length && !lines[i].trim()) lines.splice(i, 1);
+  }
+  return lines.join('\n').trimEnd();
+}
+
 export function changelogUntil(text: string, version: string): string {
   if (!version.trim()) return text;
   const lines = text.replace(/\r\n/g, '\n').split('\n');

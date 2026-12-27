@@ -15,7 +15,7 @@ import { saveProfile } from '../profile/repo';
 import { loadMonth, monthDiffers, type WeekStats } from '../progress/data';
 import { dayShareText, workoutShareText } from '../share/shareText';
 import app from '../../../app.json';
-import { CHANGELOG, GUIDE, changelogUntil, shouldShowChangelog } from '../update/docs';
+import { CHANGELOG, GUIDE, changelogUntil, shouldShowChangelog, withoutDocTitle } from '../update/docs';
 import { useSession } from '../workouts/session';
 import { currentBackupCounts, markBackupCheckpoint, shouldRemindBackup } from './backupReminder';
 
@@ -142,6 +142,9 @@ describe('changelog, месяц и шаринг', () => {
     expect(shouldShowChangelog({ current: '1.4.0', lastSeen: '1.3.0', hasUserData: true })).toBe(true);
     expect(GUIDE).toContain('## Питание');
     expect(GUIDE).not.toMatch(/SQLite|META\.|completeSet/);
+    expect(withoutDocTitle(CHANGELOG)).not.toMatch(/^# /m);
+    expect(withoutDocTitle(GUIDE)).not.toContain('Как пользоваться Gainly');
+    expect(withoutDocTitle(GUIDE)).toContain('## Питание');
   });
 
   it('месяц начинается с первого числа', () => {
