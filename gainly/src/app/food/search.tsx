@@ -293,8 +293,12 @@ export default function FoodSearch() {
         .filter((p) => matchesFood({ id: p.id, per100: p.per100, source: p.source }, filters, ctx))
         .sort((a, b) => Number(favSet.has(b.id)) - Number(favSet.has(a.id)) || Number(used.has(b.id)) - Number(used.has(a.id)));
       const rows = l.slice(0, 60).map((p) => productRow(p));
-      const offRows = off.items.filter((o) => !l.some((p) => p.barcode && p.barcode === o.barcode) && matchesFood({ id: o.id, per100: o.per100, source: o.source }, filters, ctx)).map((p) => productRow(p, true));
-      const fsRows = fs.items.filter((h) => !h.per100 || matchesFood({ id: h.id, per100: { ...h.per100, fiber: 0 }, source: 'fatsecret' }, filters, ctx)).map(fatSecretRow);
+      const localIds = new Set((local ?? []).map((p) => p.id));
+      const offRows = off.items.filter((o) => !localIds.has(o.id) && !l.some((p) => p.barcode && p.barcode === o.barcode) && matchesFood({ id: o.id, per100: o.per100, source: o.source }, filters, ctx)).map((p) => productRow(p, true));
+      const fsRows = fs.items
+        .filter((h) => !localIds.has(`fs-${h.id}`))
+        .filter((h) => !h.per100 || matchesFood({ id: `fs-${h.id}`, per100: { ...h.per100, fiber: 0 }, source: 'fatsecret' }, filters, ctx))
+        .map(fatSecretRow);
       return {
         caption: '',
         rows: [...(q ? [...searchRank(dishes ?? [], q, (d) => d.name).map(dishRow), ...searchRank(recipes ?? [], q, (r) => r.name).map(recipeRow)] : []), ...rows, ...fsRows, ...offRows],

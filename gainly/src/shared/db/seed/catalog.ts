@@ -56,11 +56,24 @@ async function readCatalogRows(): Promise<Row[]> {
   const bundled = require('../../../../assets/catalog/products.catalog') as Row[] | number;
   if (Array.isArray(bundled)) return bundled;
   const { Asset } = await import('expo-asset');
-  const { File } = await import('expo-file-system');
   const asset = Asset.fromModule(bundled);
   await asset.downloadAsync();
   const uri = asset.localUri ?? asset.uri;
-  return JSON.parse(await new File(uri).text()) as Row[];
+  return JSON.parse(await readCatalogText(uri)) as Row[];
+}
+
+/** На вебе Metro отдаёт каталог по относительному адресу, а File.text там нет. */
+async function readCatalogText(uri: string): Promise<string> {
+  if (typeof fetch === 'function') {
+    try {
+      const res = await fetch(uri);
+      if (res.ok) return await res.text();
+    } catch {
+      /* на телефоне локальный файл читается через File */
+    }
+  }
+  const { File } = await import('expo-file-system');
+  return new File(uri).text();
 }
 
 export async function loadCatalogRows(): Promise<Row[]> {

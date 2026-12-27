@@ -14,6 +14,11 @@ export const EMPTY_FILTERS: FoodFilters = {};
 export const filtersActive = (f: FoodFilters) =>
   f.minProtein != null || f.maxKcal != null || !!f.favoritesOnly || !!f.mineOnly || !!f.hideEatenToday;
 
+const MINE_SOURCES = new Set(['custom', 'off', 'fatsecret']);
+
+/** Свои карточки: добавленные вручную и сохранённые из внешних баз. */
+export const isMineSource = (source?: string) => !!source && MINE_SOURCES.has(source);
+
 export function matchesMacros(per100: Nutrients, f: FoodFilters): boolean {
   if (f.minProtein != null && per100.protein < f.minProtein) return false;
   if (f.maxKcal != null && per100.kcal > f.maxKcal) return false;
@@ -27,7 +32,7 @@ export function matchesFood(
 ): boolean {
   if (!matchesMacros(item.per100, f)) return false;
   if (f.favoritesOnly && !ctx.favorites.has(item.id)) return false;
-  if (f.mineOnly && item.source === 'catalog') return false;
+  if (f.mineOnly && !isMineSource(item.source)) return false;
   if (f.hideEatenToday && ctx.eatenToday.has(item.id)) return false;
   return true;
 }

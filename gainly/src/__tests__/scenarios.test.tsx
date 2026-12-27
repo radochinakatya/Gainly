@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import * as ExpoRouter from 'expo-router';
 import * as FatSecret from '../features/nutrition/api/fatsecret';
 import { loadDiary } from '../features/nutrition/diary';
-import { addEntry, entriesForDay, productItem } from '../features/nutrition/repo';
+import { addEntry, entriesForDay, productItem, saveProduct } from '../features/nutrition/repo';
 import { saveProfile , refreshNorm } from '../features/profile/repo';
 import { saveMeasurement } from '../features/progress/repo';
 import { MemoryStore } from '../shared/db/memoryStore';
@@ -269,6 +269,38 @@ describe('каталог FatSecret в поиске', () => {
     await waitFor(() => expect(router.push).toHaveBeenCalledWith({ pathname: '/food/product/[id]', params: expect.objectContaining({ id: 'fs-77' }) }));
     expect(await (await getStore()).get('products', 'fs-77')).toMatchObject({ source: 'fatsecret', per100: { protein: 18 } });
     jest.restoreAllMocks();
+  });
+
+  it('уже сохранённый продукт FatSecret не дублируется в выдаче', async () => {
+    await saveProduct(fsProduct);
+    jest.spyOn(FatSecret, 'getKeys').mockResolvedValue({ clientId: 'id', clientSecret: 'secret' });
+    jest.spyOn(FatSecret, 'searchFatSecret').mockResolvedValue([hit]);
+    __state.params = { tab: 'search' };
+    await render(<FoodSearch />);
+    await fireEvent.changeText(await screen.findByLabelText('Поиск продукта'), 'творог 2');
+    await waitFor(() => expect(FatSecret.searchFatSecret).toHaveBeenCalled(), { timeout: 3000 });
+    await waitFor(() => expect(screen.getByLabelText(/Творог 2%, Простоквашино/)).toBeTruthy());
+    expect(screen.getAllByLabelText(/Творог 2%, Простоквашино/)).toHaveLength(1);
+    expect(screen.queryByText(/FatSecret, на 100 г/)).toBeNull();
+    jest.restoreAllMocks();
+  });
+
+  it('фильтр «только моё» прячет встроенный творог', async () => {
+    __state.params = { tab: 'search' };
+    await render(<FoodSearch />);
+    await fireEvent.changeText(await screen.findByLabelText('Поиск продукта'), 'творог 5');
+    await waitFor(() => expect(screen.getByText('Творог 5%')).toBeTruthy());
+    await fireEvent.press(screen.getByLabelText('Фильтры'));
+    await fireEvent.press(await screen.findByText('Только моё'));
+    await waitFor(() => expect(screen.queryByText('Творог 5%')).toBeNull());
+  });
+
+  it('подборка «Белок» показывает встроенный творог', async () => {
+    __state.params = { tab: 'search' };
+    await render(<FoodSearch />);
+    await fireEvent.press(await screen.findByText('Белок'));
+    expect(await screen.findByText('Творог 5%')).toBeTruthy();
+    expect(screen.queryByText('Йогурт греческий 2%')).toBeNull();
   });
 
   it('фильтр и подборка не перегружают экран: значок и две кнопки', async () => {

@@ -1,3 +1,19 @@
+// Одинаковые ключи React раньше проходили незамеченными: теперь такой экран валит тест.
+const keyErrors: string[] = [];
+const originalError = console.error.bind(console);
+beforeEach(() => {
+  keyErrors.length = 0;
+  console.error = (...args: unknown[]) => {
+    const text = args.map(String).join(' ');
+    if (/same key/i.test(text)) keyErrors.push(text);
+    originalError(...args);
+  };
+});
+afterEach(() => {
+  console.error = originalError;
+  expect(keyErrors).toEqual([]);
+});
+
 // Анимации в тестах не нужны: подменяем reanimated минимальной заглушкой.
 jest.mock('react-native-reanimated', () => {
   const { View } = require('react-native');

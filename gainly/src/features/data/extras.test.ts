@@ -14,6 +14,7 @@ import { addEntry, productItem, saveDish, saveProduct, saveRecipe, toggleFavorit
 import { saveProfile } from '../profile/repo';
 import { loadMonth, monthDiffers, type WeekStats } from '../progress/data';
 import { dayShareText, workoutShareText } from '../share/shareText';
+import app from '../../../app.json';
 import { CHANGELOG, GUIDE, changelogUntil, shouldShowChangelog } from '../update/docs';
 import { useSession } from '../workouts/session';
 import { currentBackupCounts, markBackupCheckpoint, shouldRemindBackup } from './backupReminder';
@@ -52,6 +53,11 @@ describe('поиск: фильтры, буквы, последний запро�
     expect(matchesFood({ id: 'a', per100: { ...macros, protein: 10 } }, { minProtein: 15 }, ctx)).toBe(false);
     expect(matchesFood({ id: 'fav', per100: macros }, { favoritesOnly: true }, ctx)).toBe(true);
     expect(matchesFood({ id: 'eaten', per100: macros }, { hideEatenToday: true }, ctx)).toBe(false);
+    expect(matchesFood({ id: 'base', per100: macros, source: 'base' }, { mineOnly: true }, ctx)).toBe(false);
+    expect(matchesFood({ id: 'cat', per100: macros, source: 'catalog' }, { mineOnly: true }, ctx)).toBe(false);
+    expect(matchesFood({ id: 'mine', per100: macros, source: 'custom' }, { mineOnly: true }, ctx)).toBe(true);
+    expect(matchesFood({ id: 'off-1', per100: macros, source: 'off' }, { mineOnly: true }, ctx)).toBe(true);
+    expect(matchesFood({ id: 'fs-1', per100: macros, source: 'fatsecret' }, { mineOnly: true }, ctx)).toBe(true);
     expect(filtersActive(EMPTY_FILTERS)).toBe(false);
     expect(filtersActive({ maxKcal: 150 })).toBe(true);
   });
@@ -84,6 +90,11 @@ describe('закрепление и подборки', () => {
     const list = await loadCollection('protein');
     expect(list.map((p) => p.id)).toContain('hi');
     expect(list.map((p) => p.id)).not.toContain('lo');
+    expect(list.some((p) => p.source === 'base' && p.per100.protein >= 15)).toBe(true);
+    expect(list.every((p) => p.per100.protein >= 15)).toBe(true);
+    await (await getStore()).put('products', product('cat-hi', 'Тунец каталога', { source: 'catalog', per100: { ...macros, protein: 25 } }));
+    const withCatalog = await loadCollection('protein', 80);
+    expect(withCatalog.map((p) => p.id)).toContain('cat-hi');
   });
 
   it('подборка избранного живая', async () => {
@@ -117,8 +128,14 @@ describe('слияние дублей', () => {
 
 describe('changelog, месяц и шаринг', () => {
   it('список изменений режется по версии и не открывается на первой установке', () => {
-    expect(CHANGELOG).toContain('## 1.3.0');
+    expect(CHANGELOG).toContain(`## ${app.expo.version}`);
+    expect(changelogUntil(CHANGELOG, app.expo.version)).toContain(`## ${app.expo.version}`);
     expect(changelogUntil(CHANGELOG, '1.3.0')).toContain('полоска с упражнением');
+    expect(changelogUntil('# Что нового\n\n## 2.0.0\n\n- будущее\n\n## 1.3.0\n\n- текущее\n', '1.3.0')).not.toContain('будущее');
+    const mixed = '# Что нового\n\n## 1.4.0\n\n- будущее\n\n## 1.3.0\n\n- текущее\n';
+    expect(changelogUntil(mixed, '1.3.0')).toContain('текущее');
+    expect(changelogUntil(mixed, '1.3.0')).not.toContain('будущее');
+    expect(changelogUntil(mixed, '1.3.0')).toContain('# Что нового');
     expect(shouldShowChangelog({ current: '1.3.0', lastSeen: '', hasUserData: false })).toBe(false);
     expect(shouldShowChangelog({ current: '1.3.0', lastSeen: '', hasUserData: true })).toBe(true);
     expect(shouldShowChangelog({ current: '1.3.0', lastSeen: '1.3.0', hasUserData: true })).toBe(false);

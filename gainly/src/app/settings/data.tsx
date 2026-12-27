@@ -80,8 +80,16 @@ export default function DataScreen() {
       const res = await DocumentPicker.getDocumentAsync({ type: ['application/json', 'text/plain', '*/*'], copyToCacheDirectory: true });
       if (res.canceled || !res.assets?.[0]) return;
       const backup = parseBackup(await new File(res.assets[0].uri).text());
-      await mergeBackup(backup);
-      toast({ message: 'Копия объединена', sub: 'Добавлено то, чего ещё не было', tone: 'success' });
+      Alert.alert('Объединить с копией?', `Недостающие записи будут добавлены из файла${backup.exportedAt ? ` от ${formatDate(backup.exportedAt.slice(0, 10))}` : ''}. Уже сохранённые данные останутся как есть.`, [
+        { text: 'Отмена', style: 'cancel' },
+        {
+          text: 'Объединить',
+          onPress: async () => {
+            await mergeBackup(backup);
+            toast({ message: 'Копия объединена', sub: 'Добавлено то, чего ещё не было', tone: 'success' });
+          },
+        },
+      ]);
     } catch (e) {
       toast({ message: e instanceof BackupError ? e.message : 'Не получилось прочитать файл' });
     } finally {

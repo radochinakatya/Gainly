@@ -39,7 +39,8 @@ export default function OnboardingNorm() {
       await finishOnboarding(draft);
       reset();
       router.replace(manual ? '/settings?manual=1' : '/');
-    } catch {
+    } catch (e) {
+      console.warn('onboarding save', e);
       toast({ message: 'Не получилось сохранить данные', sub: 'Проверь анкету и попробуй ещё раз' });
     } finally {
       setBusy(false);

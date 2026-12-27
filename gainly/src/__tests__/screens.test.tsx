@@ -27,6 +27,7 @@ import OnboardingGoal from '../app/onboarding/goal';
 import OnboardingNorm from '../app/onboarding/norm';
 import ProductScreen from '../app/food/product/[id]';
 import Settings from '../app/settings';
+import ChangelogScreen from '../app/settings/changelog';
 import WorkoutDone from '../app/workouts/done';
 
 const { router, __state } = ExpoRouter as unknown as { router: Record<string, jest.Mock>; __state: { params: Record<string, string> } };
@@ -573,5 +574,13 @@ describe('профиль 5.3', () => {
     expect(router.push).toHaveBeenCalledWith('/settings/guide');
     await fireEvent.press(screen.getByText('Что нового'));
     expect(router.push).toHaveBeenCalledWith('/settings/changelog');
+  });
+
+  it('список изменений показывает текущую версию и прячет более новую', async () => {
+    await render(<ChangelogScreen />);
+    expect((await screen.findAllByText('Что нового')).length).toBeGreaterThan(0);
+    expect(screen.getByText('1.3.0')).toBeTruthy();
+    expect(screen.queryByText('2.0.0')).toBeNull();
+    expect(screen.getByText(/уже сохранённый продукт FatSecret/)).toBeTruthy();
   });
 });
