@@ -579,8 +579,8 @@ describe('профиль 5.3', () => {
   it('список изменений показывает текущую версию и прячет более новую', async () => {
     await render(<ChangelogScreen />);
     expect((await screen.findAllByText('Что нового')).length).toBeGreaterThan(0);
-    expect(screen.getByText('1.3.0')).toBeTruthy();
-    expect(screen.queryByText('2.0.0')).toBeNull();
+    expect(screen.getByText('2.0.0')).toBeTruthy();
+    expect(screen.queryByText('2.1.0')).toBeNull();
     expect(screen.getByText(/уже сохранённый продукт FatSecret/)).toBeTruthy();
   });
 });

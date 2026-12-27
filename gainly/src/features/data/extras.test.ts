@@ -130,7 +130,7 @@ describe('changelog, месяц и шаринг', () => {
   it('список изменений режется по версии и не открывается на первой установке', () => {
     expect(CHANGELOG).toContain(`## ${app.expo.version}`);
     expect(changelogUntil(CHANGELOG, app.expo.version)).toContain(`## ${app.expo.version}`);
-    expect(changelogUntil(CHANGELOG, '1.3.0')).toContain('полоска с упражнением');
+    expect(changelogUntil(CHANGELOG, app.expo.version)).toContain('полоска с упражнением');
     expect(changelogUntil('# Что нового\n\n## 2.0.0\n\n- будущее\n\n## 1.3.0\n\n- текущее\n', '1.3.0')).not.toContain('будущее');
     const mixed = '# Что нового\n\n## 1.4.0\n\n- будущее\n\n## 1.3.0\n\n- текущее\n';
     expect(changelogUntil(mixed, '1.3.0')).toContain('текущее');

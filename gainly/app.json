@@ -2,7 +2,7 @@
   "expo": {
     "name": "Gainly",
     "slug": "gainly",
-    "version": "1.3.0",
+    "version": "2.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "gainly",
@@ -24,7 +24,7 @@
         "android.permission.REQUEST_INSTALL_PACKAGES"
       ],
       "package": "com.gainly.app",
-      "versionCode": 5
+      "versionCode": 6
     },
     "web": {
       "output": "server",
