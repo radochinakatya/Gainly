@@ -4,7 +4,7 @@ import { getStore, setStore } from '../../shared/db/store';
 import type { FoodEntry, Product } from '../../shared/db/types';
 import { ensureSeed } from '../../shared/db/seed';
 import { saveProfile, getProfile } from '../profile/repo';
-import { backupFileName, BackupError, buildBackup, dataStats, parseBackup, restoreAutoBackupIfNeeded, restoreBackup, saveAutoBackup, wipeAll } from './backup';
+import { backupFileName, BackupError, buildBackup, dataStats, mergeBackup, parseBackup, restoreAutoBackupIfNeeded, restoreBackup, saveAutoBackup, wipeAll } from './backup';
 
 const entry: FoodEntry = { id: 'e1', date: '2026-10-29', meal: 'lunch', createdAt: '2026-10-29T10:00:00Z', kind: 'product', refId: 'p', name: 'Творог', unit: 'g', grams: 200, per100: { kcal: 121, protein: 17, fat: 5, carbs: 3, fiber: 0 } };
 
@@ -48,6 +48,20 @@ describe('резервная копия', () => {
     await (await getStore()).put('foodEntries', { ...entry, id: 'extra' });
     await restoreBackup(parseBackup(text));
     expect(await (await getStore()).count('foodEntries')).toBe(1);
+  });
+
+  it('объединение добавляет недостающее и не затирает текущие записи', async () => {
+    const incoming = parseBackup(JSON.stringify(await buildBackup()));
+    await (await getStore()).put('foodEntries', { ...entry, id: 'local', name: 'Кефир' });
+    await mergeBackup(incoming);
+    expect(await (await getStore()).get('foodEntries', 'e1')).toEqual(entry);
+    expect(await (await getStore()).get('foodEntries', 'local')).toMatchObject({ name: 'Кефир' });
+  });
+
+  it('пустая копия не стирает дневник', async () => {
+    await expect(restoreBackup(parseBackup('{"app":"gainly","version":1,"tables":{}}'))).rejects.toThrow(/нет дневника/);
+    expect(await (await getStore()).count('foodEntries')).toBe(1);
+    expect((await getProfile())?.name).toBe('Анна');
   });
 
   it('свои продукты переживают копию', async () => {

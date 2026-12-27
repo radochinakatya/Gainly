@@ -7,6 +7,7 @@ import { CaretDownIcon, FireIcon, UserIcon } from 'phosphor-react-native';
 import { KcalCard } from '../../features/today/components/KcalCard';
 import { StepsTile, WaterTile, WeightTile } from '../../features/today/components/Tiles';
 import { WorkoutBanner } from '../../features/today/components/WorkoutBanner';
+import { shouldRemindBackup } from '../../features/data/backupReminder';
 import { loadToday } from '../../features/today/data';
 import { beginWorkout } from '../../features/workouts/begin';
 import { WATER_ID } from '../../features/habits/lib/habits';
@@ -23,6 +24,7 @@ import { plural } from '../../shared/lib/format';
 export default function Today() {
   const key = today();
   const { data, error, reload } = useQuery(() => loadToday(key), [key]);
+  const { data: remindBackup } = useQuery(() => shouldRemindBackup({ updateLaunch: false }));
   useEffect(() => {
     void askAboutStepsOnce();
   }, []);
@@ -56,6 +58,15 @@ export default function Today() {
       </View>
 
       <NormShiftCard />
+
+      {remindBackup ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="Сохранить резервную копию" onPress={() => router.push('/settings/data')} style={styles.backup}>
+          <Text variant="bodySStrong">Сохрани копию данных</Text>
+          <Text variant="caption" color="muted">
+            Дневник заметно вырос, а данные хранятся только на телефоне
+          </Text>
+        </Pressable>
+      ) : null}
 
       <KcalCard
         norm={data.norm}
@@ -95,4 +106,5 @@ const styles = StyleSheet.create({
   pill: { borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: space.xxs, height: 40 },
   streak: { backgroundColor: colors.surface, paddingHorizontal: space.sm },
   avatar: { backgroundColor: colors.food, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', width: 48, height: 48 },
+  backup: { backgroundColor: colors.surface, borderRadius: radius.lg, gap: 2, paddingVertical: space.sm, paddingHorizontal: space.md },
 });

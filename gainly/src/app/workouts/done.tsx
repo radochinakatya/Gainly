@@ -1,7 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { CaretRightIcon, CheckIcon } from 'phosphor-react-native';
+import { Pressable, Share, StyleSheet, TextInput, View } from 'react-native';
+import { CaretRightIcon, CheckIcon, ExportIcon } from 'phosphor-react-native';
+import { workoutShareText } from '../../features/share/shareText';
 import { detectRecords, tonnage } from '../../features/workouts/lib/training';
 import { finishedWorkouts, getActivePlan, getWorkout, listExercises, nextDay, saveWorkout } from '../../features/workouts/repo';
 import { useQuery } from '../../shared/hooks/useQuery';
@@ -9,7 +10,7 @@ import { formatDate, timeOf, weekdayIndex } from '../../shared/lib/dates';
 import { formatNumber, plural } from '../../shared/lib/format';
 import { colors, radius, space } from '../../shared/theme/tokens';
 import { Button } from '../../shared/ui/Button';
-import { Chip } from '../../shared/ui/controls/controls';
+import { Chip, RoundButton } from '../../shared/ui/controls/controls';
 import { Page } from '../../shared/ui/Page/Page';
 import { Text } from '../../shared/ui/Text';
 
@@ -54,8 +55,15 @@ export default function WorkoutDone() {
       gap={space.sm}
       header={
         <View style={styles.hero}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
           <View style={styles.tick}>
             <CheckIcon size={24} color={colors.training} weight="bold" />
+          </View>
+          <RoundButton
+            icon={ExportIcon}
+            label="Поделиться итогом"
+            onPress={() => void Share.share({ message: workoutShareText(w, { minutes: stats.minutes, tonnage: stats.ton, records: stats.records.length }) })}
+          />
           </View>
           <Text variant="h1" accessibilityRole="header">
             Тренировка завершена

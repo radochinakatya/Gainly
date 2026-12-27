@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { type ReactNode } from 'react';
+import { type ComponentRef, type ReactNode, type RefObject } from 'react';
 import { ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { ArrowLeftIcon } from 'phosphor-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -58,10 +58,11 @@ type PageProps = {
   contentStyle?: StyleProp<ViewStyle>;
   /** Нижняя навигация перекрывает низ экрана — оставляем запас. */
   tabbar?: boolean;
+  scrollRef?: RefObject<ComponentRef<typeof ScrollView> | null>;
 };
 
 /** Экран-страница: фон, безопасные зоны, прокрутка и кнопка внизу. */
-export function Page({ header, children, bottom, scroll = true, gap = space.sm, contentStyle, tabbar }: PageProps) {
+export function Page({ header, children, bottom, scroll = true, gap = space.sm, contentStyle, tabbar, scrollRef }: PageProps) {
   const insets = useSafeAreaInsets();
   const reserve = tabbar ? 120 : insets.bottom + space.lg;
   const footerPad = Math.max(insets.bottom, space.sm) + space.xs;
@@ -81,6 +82,7 @@ export function Page({ header, children, bottom, scroll = true, gap = space.sm, 
     <View style={[styles.fill, { paddingTop: insets.top + space.xs }]}>
       {scroll ? (
         <ScrollView
+          ref={scrollRef}
           style={styles.fill}
           contentContainerStyle={{ flexGrow: 1 }}
           keyboardShouldPersistTaps="handled"

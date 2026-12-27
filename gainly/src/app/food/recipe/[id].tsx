@@ -1,8 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { PencilSimpleIcon } from 'phosphor-react-native';
+import { PencilSimpleIcon, StarIcon } from 'phosphor-react-native';
 import { scheduleFeelingPrompt } from '../../../features/nutrition/feeling';
+import { isPinned, pinIds, togglePin } from '../../../features/nutrition/pins';
 import { addEntry, getRecipe, recipeItem } from '../../../features/nutrition/repo';
 import { MEAL_LOWER, MEALS, mealByHour } from '../../../features/nutrition/types';
 import { useQuery } from '../../../shared/hooks/useQuery';
@@ -27,6 +28,7 @@ export default function RecipeScreen() {
   const date = p.date ?? today();
   const meal: Meal = p.meal && MEALS.includes(p.meal) ? p.meal : mealByHour(new Date().getHours());
   const { data: recipe } = useQuery(() => getRecipe(p.id), [p.id]);
+  const { data: pins } = useQuery(pinIds);
   const [cookedOv, setCooked] = useState<number | undefined>();
   const cooked = cookedOv ?? recipe?.cookedWeight ?? 0;
   const [mode, setMode] = useState<'100' | 'port'>('100');
@@ -54,7 +56,16 @@ export default function RecipeScreen() {
 
   return (
     <Page
-      header={<Header right={<RoundButton icon={PencilSimpleIcon} label="Изменить рецепт" onPress={() => router.push({ pathname: '/food/recipe/new', params: { edit: recipe.id } })} />} />}
+      header={
+        <Header
+          right={
+            <View style={{ flexDirection: 'row', gap: space.xs }}>
+              <RoundButton icon={StarIcon} label={isPinned(pins ?? [], 'recipe', recipe.id) ? 'Открепить рецепт' : 'Закрепить рецепт'} color={isPinned(pins ?? [], 'recipe', recipe.id) ? '#E0A100' : colors.ink} onPress={() => togglePin('recipe', recipe.id)} />
+              <RoundButton icon={PencilSimpleIcon} label="Изменить рецепт" onPress={() => router.push({ pathname: '/food/recipe/new', params: { edit: recipe.id } })} />
+            </View>
+          }
+        />
+      }
       bottom={<Button label={`Добавить порцию в ${MEAL_LOWER[meal]}, ${Math.round(portion.kcal)} ккал`} size="lg" fullWidth loading={busy} onPress={add} />}
     >
       <View style={{ gap: space.xxs, paddingHorizontal: space.xxs }}>

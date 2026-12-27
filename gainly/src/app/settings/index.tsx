@@ -1,7 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { ArrowClockwiseIcon, BarbellIcon, BellIcon, CaretRightIcon, CheckIcon, DownloadSimpleIcon, FootprintsIcon, TimerIcon, UserIcon } from 'phosphor-react-native';
+import { ArrowClockwiseIcon, BarbellIcon, BellIcon, BookOpenIcon, CaretRightIcon, CheckIcon, DownloadSimpleIcon, FootprintsIcon, ListBulletsIcon, TimerIcon, UserIcon } from 'phosphor-react-native';
+import { currentAppVersion } from '../../features/update/install';
 import { loadHabits } from '../../features/habits/data';
 import { NormShiftCard } from '../../features/profile/components/NormShiftCard';
 import { LifestyleFields } from '../../features/profile/components/LifestyleFields';
@@ -55,6 +56,9 @@ export default function Settings() {
   const remind = async (v: boolean) => {
     await setMeta(META.app, { ...app, remindEvening: v });
     await syncReminders({ remindEvening: v, remindBackup: app.remindBackup });
+  };
+  const compact = async (v: boolean) => {
+    await setMeta(META.app, { ...app, compactLists: v });
   };
 
   const tile = (label: string, value: string, onPress: () => void) => (
@@ -192,6 +196,18 @@ export default function Settings() {
         <Row icon={DownloadSimpleIcon} bg={colors.waterSoft} title="Мои данные" sub={app.lastBackupAt ? `Резервная копия от ${formatDate(dayKey(new Date(app.lastBackupAt)))}` : 'Резервной копии ещё нет'} onPress={() => router.push('/settings/data')} />
         <Row icon={ArrowClockwiseIcon} bg={colors.bodySoft} title="Обновление" sub="Проверить и поставить новый релиз с GitHub" onPress={() => router.push('/settings/update')} />
         <Row icon={DownloadSimpleIcon} bg={colors.foodSoft} title="FatSecret" sub="Ключи поиска продуктов хранятся только на телефоне" onPress={() => router.push('/settings/fatsecret')} />
+        <View style={styles.row}>
+          <IconTile icon={ListBulletsIcon} bg={colors.foodSoft} />
+          <View style={{ flex: 1 }}>
+            <Text variant="bodyStrong">Компактные списки</Text>
+            <Text variant="caption" color="muted">
+              Короче строки продуктов и упражнений
+            </Text>
+          </View>
+          <Switch value={!!app.compactLists} onChange={compact} label="Компактные списки" />
+        </View>
+        <Row icon={BookOpenIcon} bg={colors.bodySoft} title="Как пользоваться" sub="Короткое руководство" onPress={() => router.push('/settings/guide')} />
+        <Row icon={BookOpenIcon} bg={colors.activitySoft} title={`Версия ${currentAppVersion()}`} sub="Что нового" onPress={() => router.push('/settings/changelog')} />
       </View>
 
       {sheet === 'profile' ? <ProfileSheet profile={profile} onClose={() => setSheet(null)} /> : null}

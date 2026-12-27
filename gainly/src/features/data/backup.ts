@@ -5,6 +5,7 @@ import { getStore, TABLE_NAMES, type Doc, type TableName } from '../../shared/db
 import type { AppSettings, Product, Profile, ProgressPhoto } from '../../shared/db/types';
 import { materializePhotos, photoForBackup } from '../progress/photos';
 import { getProfile } from '../profile/repo';
+import { markBackupCheckpoint } from './backupReminder';
 
 export const BACKUP_VERSION = 1;
 
@@ -59,9 +60,38 @@ export function parseBackup(text: string): Backup {
 }
 
 export async function restoreBackup(b: Backup) {
+  if (!backupHasUserData(b) && (await currentHasUserData())) {
+    throw new BackupError('В копии нет дневника, тренировок и профиля. Текущие данные оставлены как были');
+  }
   await (await getStore()).restore(b.tables);
   await setMeta(META.seeded, 0);
   await setMeta('catalogSeeded', 0);
+  await ensureSeed();
+  void ensureCatalog();
+  await materializePhotos();
+  await saveAutoBackup();
+}
+
+/** Добавляет из копии то, чего ещё нет, и не затирает уже сохранённое. */
+export async function mergeBackup(b: Backup) {
+  const store = await getStore();
+  for (const t of TABLE_NAMES) {
+    const incoming = b.tables[t];
+    if (!incoming?.length) continue;
+    if (t === 'meta') {
+      for (const row of incoming) {
+        if (SKIP_META.has(row.id)) continue;
+        if (await store.get('meta', row.id)) continue;
+        await store.put('meta', row);
+      }
+      continue;
+    }
+    const missing: Doc[] = [];
+    for (const row of incoming) {
+      if (!(await store.get(t, row.id))) missing.push(row);
+    }
+    if (missing.length) await store.putMany(t, missing);
+  }
   await ensureSeed();
   void ensureCatalog();
   await materializePhotos();
@@ -82,8 +112,19 @@ const autoBackupFile = () => new File(Paths.document, AUTO_BACKUP);
 const backupHasUserData = (b: Backup) => {
   const meta = b.tables.meta ?? [];
   const profile = meta.find((d) => d.id === META.profile) as { value?: Profile } | undefined;
-  return !!profile?.value?.name || (b.tables.foodEntries?.length ?? 0) > 0 || (b.tables.workouts?.length ?? 0) > 0 || (b.tables.measurements?.length ?? 0) > 0;
+  return (
+    !!profile?.value?.name ||
+    (b.tables.foodEntries?.length ?? 0) > 0 ||
+    (b.tables.workouts?.length ?? 0) > 0 ||
+    (b.tables.measurements?.length ?? 0) > 0 ||
+    (b.tables.recipes?.length ?? 0) > 0 ||
+    (b.tables.dishes?.length ?? 0) > 0
+  );
 };
+
+async function currentHasUserData() {
+  return backupHasUserData(await buildBackup());
+}
 
 /** Пишет локальную копию в документы приложения: обновление APK её не стирает. */
 export async function saveAutoBackup() {
@@ -141,6 +182,7 @@ export async function dataStats(): Promise<DataStats> {
 export const markBackupDone = async (now = new Date()) => {
   const cur = await getMeta<Partial<AppSettings>>(META.app, {});
   await setMeta(META.app, { ...cur, lastBackupAt: now.toISOString() });
+  await markBackupCheckpoint(now);
 };
 
 export const backupFileName = (now = new Date()) => `gainly-backup-${now.toISOString().slice(0, 10)}.json`;

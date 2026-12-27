@@ -1,5 +1,5 @@
 import type { DayKey, Macros, Measurement, Workout } from '../../shared/db/types';
-import { addDays, diffDays, today, weekDays } from '../../shared/lib/dates';
+import { addDays, diffDays, monthDays, today, weekDays } from '../../shared/lib/dates';
 import { round } from '../../shared/lib/parseNumber';
 import { totalOf } from '../../shared/lib/macros';
 import { STEPS_ID } from '../habits/lib/habits';
@@ -90,6 +90,50 @@ export async function loadWeek(date: DayKey = today()): Promise<WeekStats> {
     stepsAvg: Math.round(stepsAvg),
     stepsDelta: Math.round(stepsAvg - stepsOf(prev)),
   };
+}
+
+export type MonthStats = {
+  start: DayKey;
+  end: DayKey;
+  inNorm: number;
+  logged: number;
+  proteinDays: number;
+  workoutsDone: number;
+  stepsAvg: number;
+};
+
+export async function loadMonth(date: DayKey = today()): Promise<MonthStats> {
+  const days = monthDays(date);
+  const [profile, measures, entries, logs, workouts] = await Promise.all([
+    getProfile(),
+    listMeasurements(),
+    entriesBetween(days[0], days[days.length - 1]),
+    logsBetween(days[0], days[days.length - 1]),
+    finishedWorkouts(days[0], date),
+  ]);
+  const weight = latestOf(measures, 'weightKg')?.value ?? 60;
+  const norm = profile ? normFor(profile, weight) : { kcal: 2000, protein: 100, fat: 60, carbs: 250 };
+  const rows = days.map((d) => {
+    const list = entries.filter((e) => e.date === d);
+    const t = totalOf(list);
+    return { date: d, kcal: t.kcal, protein: t.protein, has: list.length > 0, isToday: d === date };
+  });
+  const counted = rows.filter((d) => d.has && (!d.isToday || d.kcal >= norm.kcal * 0.9));
+  const closed = rows.filter((d) => d.has && !d.isToday);
+  const steps = days.map((d) => logs.find((l) => l.habitId === STEPS_ID && l.date === d)?.value ?? 0).filter((x) => x > 0);
+  return {
+    start: days[0],
+    end: days[days.length - 1],
+    inNorm: counted.filter((d) => inCalorieNorm(d.kcal, norm.kcal)).length,
+    logged: counted.length,
+    proteinDays: closed.filter((d) => d.protein >= norm.protein * 0.95).length,
+    workoutsDone: workouts.filter((w) => w.kind !== 'log').length,
+    stepsAvg: steps.length ? Math.round(steps.reduce((a, b) => a + b, 0) / steps.length) : 0,
+  };
+}
+
+export function monthDiffers(week: WeekStats, month: MonthStats): boolean {
+  return week.inNorm !== month.inNorm || week.logged !== month.logged || week.proteinDays !== month.proteinDays || week.workoutsDone !== month.workoutsDone || week.stepsAvg !== month.stepsAvg;
 }
 
 // ---------- замеры ----------

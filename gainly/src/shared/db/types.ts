@@ -182,4 +182,6 @@ export type AppSettings = {
   stepsGoal: number;
   /** Откуда берутся шаги: Samsung Health, шагомер телефона или вручную. */
   stepsSource?: StepsSource;
+  /** Компактные строки в длинных списках продуктов и упражнений. */
+  compactLists?: boolean;
 };

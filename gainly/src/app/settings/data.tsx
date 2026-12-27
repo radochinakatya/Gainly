@@ -5,7 +5,7 @@ import * as Sharing from 'expo-sharing';
 import { useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import { DeviceMobileIcon } from 'phosphor-react-native';
-import { backupFileName, BackupError, buildBackup, dataStats, markBackupDone, parseBackup, restoreBackup, wipeAll } from '../../features/data/backup';
+import { backupFileName, BackupError, buildBackup, dataStats, markBackupDone, mergeBackup, parseBackup, restoreBackup, wipeAll } from '../../features/data/backup';
 import { useOnboarding } from '../../features/profile/onboarding';
 import { useSession } from '../../features/workouts/session';
 import { getAppSettings, META, setMeta } from '../../shared/db/meta';
@@ -27,7 +27,7 @@ const size = (bytes: number) => (bytes >= 1_000_000 ? `${formatNumber(bytes / 1_
 export default function DataScreen() {
   const { data } = useQuery(async () => ({ s: await dataStats(), app: await getAppSettings() }));
   const [asking, setAsking] = useState(false);
-  const [busy, setBusy] = useState<'save' | 'restore' | 'wipe' | null>(null);
+  const [busy, setBusy] = useState<'save' | 'restore' | 'merge' | 'wipe' | null>(null);
   const toast = useToast((s) => s.show);
 
   const save = async () => {
@@ -67,6 +67,21 @@ export default function DataScreen() {
           },
         },
       ]);
+    } catch (e) {
+      toast({ message: e instanceof BackupError ? e.message : 'Не получилось прочитать файл' });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const merge = async () => {
+    setBusy('merge');
+    try {
+      const res = await DocumentPicker.getDocumentAsync({ type: ['application/json', 'text/plain', '*/*'], copyToCacheDirectory: true });
+      if (res.canceled || !res.assets?.[0]) return;
+      const backup = parseBackup(await new File(res.assets[0].uri).text());
+      await mergeBackup(backup);
+      toast({ message: 'Копия объединена', sub: 'Добавлено то, чего ещё не было', tone: 'success' });
     } catch (e) {
       toast({ message: e instanceof BackupError ? e.message : 'Не получилось прочитать файл' });
     } finally {
@@ -125,6 +140,7 @@ export default function DataScreen() {
           <Button label="Скачать копию" loading={busy === 'save'} onPress={save} style={{ flex: 1 }} />
           <Button label="Восстановить" variant="soft" loading={busy === 'restore'} onPress={restore} style={{ flex: 1 }} />
         </View>
+        <Button label="Объединить с копией" variant="ghost" loading={busy === 'merge'} onPress={merge} />
         <View style={[styles.row, styles.line]}>
           <View style={{ flex: 1 }}>
             <Text variant="bodySStrong" style={{ fontFamily: 'Manrope_700Bold' }}>

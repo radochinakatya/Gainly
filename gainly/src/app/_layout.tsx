@@ -29,6 +29,7 @@ import { colors } from '../shared/theme/tokens';
 import { Button } from '../shared/ui/Button';
 import { Text } from '../shared/ui/Text';
 import { ToastHost } from '../shared/ui/Toast/Toast';
+import { LaunchNotes } from '../features/update/LaunchNotes';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 installSqlite();
@@ -193,6 +194,7 @@ export default function RootLayout() {
             <Stack.Screen name="workouts/done" options={{ gestureEnabled: false }} />
           </Stack>
           <OnboardingGate />
+          <LaunchNotes />
           <ToastHost />
         </SafeAreaProvider>
       </RootErrorBoundary>

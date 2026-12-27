@@ -34,6 +34,16 @@ export const weekdayIndex = (key: DayKey): number => (parseDay(key).getDay() + 6
 
 export const weekStart = (key: DayKey): DayKey => addDays(key, -weekdayIndex(key));
 
+/** Первое число месяца этой даты. */
+export const monthStart = (key: DayKey): DayKey => `${key.slice(0, 8)}01`;
+
+/** Все дни месяца до `key` включительно. */
+export function monthDays(key: DayKey): DayKey[] {
+  const start = monthStart(key);
+  const n = diffDays(start, key) + 1;
+  return Array.from({ length: n }, (_, i) => addDays(start, i));
+}
+
 /** Семь ключей недели, начиная с понедельника. */
 export const weekDays = (key: DayKey): DayKey[] => {
   const s = weekStart(key);

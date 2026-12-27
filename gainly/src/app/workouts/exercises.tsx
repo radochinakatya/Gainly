@@ -1,12 +1,16 @@
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { BarbellIcon, MagnifyingGlassIcon } from 'phosphor-react-native';
+import { indexOfLetter, lettersOf } from '../../features/nutrition/lib/letters';
+import { isPinned, pinIds, sortPinned, togglePin } from '../../features/nutrition/pins';
 import { MUSCLE_GROUPS } from '../../features/workouts/data';
 import { exerciseHistory } from '../../features/workouts/lib/training';
 import { useExercisePicker } from '../../features/workouts/picker';
 import { createExercise, finishedWorkouts, listExercises } from '../../features/workouts/repo';
+import { useLetterJump } from '../../shared/hooks/useLetterJump';
 import { useQuery } from '../../shared/hooks/useQuery';
+import { getAppSettings } from '../../shared/db/meta';
 import { compareRu } from '../../shared/lib/compareRu';
 import { EQUIPMENT_LABEL, MUSCLE_LABEL, MUSCLE_TINT } from '../../shared/db/seed/exercises';
 import type { Equipment, Exercise, Muscle } from '../../shared/db/types';
@@ -16,6 +20,7 @@ import { Button } from '../../shared/ui/Button';
 import { CheckBox, Chip } from '../../shared/ui/controls/controls';
 import { TextField } from '../../shared/ui/fields/TextField';
 import { ListCard } from '../../shared/ui/Blocks/blocks';
+import { LetterIndex } from '../../shared/ui/LetterIndex/LetterIndex';
 import { Header, Page } from '../../shared/ui/Page/Page';
 import { Text } from '../../shared/ui/Text';
 
@@ -26,6 +31,11 @@ export default function ExercisePicker() {
   const { onPick, ctaLabel, exclude } = useExercisePicker();
   const { data: all } = useQuery(listExercises);
   const { data: workouts } = useQuery(() => finishedWorkouts());
+  const { data: pins } = useQuery(pinIds);
+  const { data: app } = useQuery(getAppSettings);
+  const compact = !!app?.compactLists;
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const letters = useLetterJump(scrollRef);
   const [group, setGroup] = useState<Muscle | 'all'>('all');
   const [query, setQuery] = useState('');
   const [sel, setSel] = useState<string[]>([]);
@@ -40,7 +50,7 @@ export default function ExercisePicker() {
     return m;
   }, [all, workouts]);
 
-  const list = useMemo(() => (all ?? []).filter((e) => (group === 'all' || e.muscle === group) && (!query.trim() || normText(e.name).includes(normText(query)))).sort((a, b) => Number(best.has(b.id)) - Number(best.has(a.id)) || compareRu(a.name, b.name)), [all, group, query, best]);
+  const list = useMemo(() => sortPinned((all ?? []).filter((e) => (group === 'all' || e.muscle === group) && (!query.trim() || normText(e.name).includes(normText(query)))).sort((a, b) => Number(best.has(b.id)) - Number(best.has(a.id)) || compareRu(a.name, b.name)), pins ?? [], 'exercise', (e) => e.id), [all, group, query, best, pins]);
 
   const toggle = (id: string) => setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
   const done = () => {
@@ -51,6 +61,7 @@ export default function ExercisePicker() {
   return (
     <Page
       header={<Header title="Упражнения" />}
+      scrollRef={scrollRef}
       bottom={<Button label={sel.length ? `${ctaLabel}: ${sel.length}` : 'Выбери упражнения'} size="lg" fullWidth disabled={!sel.length} onPress={done} />}
     >
       <View style={styles.search}>
@@ -63,21 +74,25 @@ export default function ExercisePicker() {
         ))}
       </ScrollView>
 
-      <ListCard style={{ paddingHorizontal: space.sm }}>
-        {list.map((e) => {
+      <View onLayout={letters.onListLayout}>
+      <ListCard style={{ paddingHorizontal: space.sm, paddingRight: list.length > 24 && !query.trim() ? 22 : space.sm }}>
+        {list.map((e, i) => {
           const used = exclude.includes(e.id);
           const on = sel.includes(e.id);
           const b = best.get(e.id);
+          const pinned = isPinned(pins ?? [], 'exercise', e.id);
           return (
-            <Pressable key={e.id} disabled={used} accessibilityRole="checkbox" accessibilityState={{ checked: on || used, disabled: used }} onPress={() => toggle(e.id)} style={[styles.row, { opacity: used ? 0.5 : 1 }]}>
+            <Pressable key={e.id} disabled={used} accessibilityRole="checkbox" accessibilityState={{ checked: on || used, disabled: used }} onLayout={(ev) => letters.onRowLayout(i, ev)} onPress={() => toggle(e.id)} onLongPress={() => togglePin('exercise', e.id)} style={[styles.row, compact && { minHeight: 48, paddingVertical: 6 }, { opacity: used ? 0.5 : 1 }]}>
               <View style={[styles.tile, { backgroundColor: MUSCLE_TINT[e.muscle] }]}>
                 <BarbellIcon size={20} color={colors.ink} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text variant="bodySStrong">{e.name}</Text>
+                <Text variant="bodySStrong">{pinned ? '★ ' : ''}{e.name}</Text>
+                {compact ? null : (
                 <Text variant="caption" color="muted">
                   {used ? 'в шаблоне' : `${EQUIPMENT_LABEL[e.equipment]}${b ? `, рекорд ${String(b).replace('.', ',')} кг` : ''}`}
                 </Text>
+                )}
               </View>
               <CheckBox checked={on || used} />
             </Pressable>
@@ -94,6 +109,10 @@ export default function ExercisePicker() {
           </Text>
         </Pressable>
       </ListCard>
+      {list.length > 24 && !query.trim() ? (
+        <LetterIndex letters={lettersOf(list.map((e) => e.name))} onPick={(l) => letters.jump(indexOfLetter(list, l, (e) => e.name))} />
+      ) : null}
+      </View>
 
       <NewExerciseSheet
         visible={sheet}

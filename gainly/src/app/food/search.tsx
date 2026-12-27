@@ -1,15 +1,21 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { BarcodeIcon, CaretDownIcon, MagnifyingGlassIcon, PlusIcon } from 'phosphor-react-native';
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { BarcodeIcon, CaretDownIcon, FunnelIcon, MagnifyingGlassIcon, PlusIcon } from 'phosphor-react-native';
 import { FatSecretError, getFatSecretProduct, getFatSecretSettings, getKeys, hasKeys, searchFatSecret, type FatSecretHit } from '../../features/nutrition/api/fatsecret';
 import { searchOff } from '../../features/nutrition/api/openFoodFacts';
+import { COLLECTION_LABEL, loadCollection, type FoodCollection } from '../../features/nutrition/collections';
 import { loadDiary } from '../../features/nutrition/diary';
+import { EMPTY_FILTERS, filtersActive, loadLastSearch, matchesFood, saveLastSearch, type FoodFilters } from '../../features/nutrition/lib/filters';
+import { indexOfLetter, lettersOf } from '../../features/nutrition/lib/letters';
 import { usePicker } from '../../features/nutrition/picker';
+import { isPinned, pinIds, sortPinned } from '../../features/nutrition/pins';
 import {
   addDish,
   addEntry,
   customProducts,
+  entriesForDay,
+  favoriteIds,
   listDishes,
   listRecipes,
   productItem,
@@ -22,6 +28,8 @@ import {
 import { MEAL_LABEL, MEAL_LOWER, MEAL_TIME, MEALS, mealByHour, type FoodItem } from '../../features/nutrition/types';
 import { searchRank } from '../../features/nutrition/lib/searchText';
 import { getProfile } from '../../features/profile/repo';
+import { getAppSettings } from '../../shared/db/meta';
+import { useLetterJump } from '../../shared/hooks/useLetterJump';
 import { useQuery } from '../../shared/hooks/useQuery';
 import { relativeDay, today } from '../../shared/lib/dates';
 import { formatNum, formatNumber } from '../../shared/lib/format';
@@ -31,6 +39,7 @@ import { colors, radius, space } from '../../shared/theme/tokens';
 import { BottomSheet } from '../../shared/ui/BottomSheet/BottomSheet';
 import { ListCard } from '../../shared/ui/Blocks/blocks';
 import { Chip, SegmentedLight } from '../../shared/ui/controls/controls';
+import { LetterIndex } from '../../shared/ui/LetterIndex/LetterIndex';
 import { Header, Page } from '../../shared/ui/Page/Page';
 import { Text } from '../../shared/ui/Text';
 import { useToast } from '../../shared/ui/Toast/Toast';
@@ -39,6 +48,7 @@ type Tab = 'recent' | 'search' | 'mine' | 'recipes';
 type Row = { key: string; name: string; meta: string; right: string; onPress: () => void; onAdd?: () => void; addLabel: string };
 
 const macroMeta = (p: Product) => `на 100 ${p.unit === 'ml' ? 'мл' : 'г'}: Б ${formatNum(p.per100.protein)}, Ж ${formatNum(p.per100.fat)}, У ${formatNum(p.per100.carbs)}`;
+const firstMatch = (rows: { name: string }[], letter: string) => indexOfLetter(rows, letter, (r) => r.name);
 
 /** 3.2 Поиск и добавление. */
 export default function FoodSearch() {
@@ -50,7 +60,36 @@ export default function FoodSearch() {
   const [tab, setTab] = useState<Tab>(params.tab ?? (pick ? 'search' : 'recent'));
   const [query, setQuery] = useState('');
   const [mealSheet, setMealSheet] = useState(false);
+  const [filters, setFilters] = useState<FoodFilters>(EMPTY_FILTERS);
+  const [collection, setCollection] = useState<FoodCollection | null>(null);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [hydrated, setHydrated] = useState(!!params.tab || pick);
+  const [letterAt, setLetterAt] = useState<string | null>(null);
   const toast = useToast((s) => s.show);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const letters = useLetterJump(scrollRef);
+  const dirty = useRef(false);
+
+  useEffect(() => {
+    if (params.tab || pick) return;
+    void loadLastSearch().then((s) => {
+      if (dirty.current) {
+        setHydrated(true);
+        return;
+      }
+      setQuery(s.query);
+      setTab(s.tab);
+      setFilters(s.filters);
+      setCollection(s.collection ?? null);
+      setHydrated(true);
+    });
+  }, [params.tab, pick]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    const t = setTimeout(() => void saveLastSearch({ query, tab, filters, collection }), 350);
+    return () => clearTimeout(t);
+  }, [hydrated, query, tab, filters, collection]);
 
   const { data: profile } = useQuery(getProfile);
   const { data: diary } = useQuery(() => loadDiary(date), [date]);
@@ -65,6 +104,15 @@ export default function FoodSearch() {
   const { data: dishes } = useQuery(listDishes);
   const { data: recipes } = useQuery(listRecipes);
   const { data: mine } = useQuery(customProducts);
+  const { data: favs } = useQuery(favoriteIds);
+  const { data: pins } = useQuery(pinIds);
+  const { data: eaten } = useQuery(() => entriesForDay(date), [date]);
+  const { data: app } = useQuery(getAppSettings);
+  const { data: collected } = useQuery(() => (collection ? loadCollection(collection) : Promise.resolve([])), [collection]);
+  const compact = !!app?.compactLists;
+  const favSet = useMemo(() => new Set(favs ?? []), [favs]);
+  const eatenSet = useMemo(() => new Set((eaten ?? []).map((e) => e.refId)), [eaten]);
+  const ctx = { favorites: favSet, eatenToday: eatenSet };
 
   // Open Food Facts: только когда есть что искать, с задержкой, чтобы не стрелять на каждую букву.
   const [offRes, setOffRes] = useState<{ q: string; items: Product[]; failed: boolean }>({ q: '', items: [], failed: false });
@@ -112,6 +160,7 @@ export default function FoodSearch() {
   }, [q, fsSearchable, fsStable]);
 
   const onQuery = (t: string) => {
+    dirty.current = true;
     setQuery(t);
     if (t.trim() && tab !== 'search') setTab('search');
   };
@@ -235,21 +284,31 @@ export default function FoodSearch() {
       return { caption: list.length ? (recent?.forMeal ? `Часто ешь на ${MEAL_LOWER[meal]}` : 'Недавние продукты') : 'Пока пусто: добавь первый продукт через поиск', rows: list.map(recentRow) };
     }
     if (tab === 'search') {
+      if (collection) {
+        const rows = (collected ?? []).filter((p) => matchesFood({ id: p.id, per100: p.per100, source: p.source }, filters, ctx)).map((p) => productRow(p));
+        return { caption: COLLECTION_LABEL[collection], rows };
+      }
       const used = new Set((recent?.items ?? []).map((i) => i.refId));
-      const l = (query.trim() ? [...(local ?? [])] : (local ?? []).slice(0, 60)).sort((a, b) => Number(used.has(b.id)) - Number(used.has(a.id)));
+      const l = (query.trim() ? [...(local ?? [])] : (local ?? []).slice(0, 60))
+        .filter((p) => matchesFood({ id: p.id, per100: p.per100, source: p.source }, filters, ctx))
+        .sort((a, b) => Number(favSet.has(b.id)) - Number(favSet.has(a.id)) || Number(used.has(b.id)) - Number(used.has(a.id)));
       const rows = l.slice(0, 60).map((p) => productRow(p));
-      const offRows = off.items.filter((o) => !l.some((p) => p.barcode && p.barcode === o.barcode)).map((p) => productRow(p, true));
-      const fsRows = fs.items.map(fatSecretRow);
+      const offRows = off.items.filter((o) => !l.some((p) => p.barcode && p.barcode === o.barcode) && matchesFood({ id: o.id, per100: o.per100, source: o.source }, filters, ctx)).map((p) => productRow(p, true));
+      const fsRows = fs.items.filter((h) => !h.per100 || matchesFood({ id: h.id, per100: { ...h.per100, fiber: 0 }, source: 'fatsecret' }, filters, ctx)).map(fatSecretRow);
       return {
         caption: '',
         rows: [...(q ? [...searchRank(dishes ?? [], q, (d) => d.name).map(dishRow), ...searchRank(recipes ?? [], q, (r) => r.name).map(recipeRow)] : []), ...rows, ...fsRows, ...offRows],
       };
     }
     if (tab === 'mine') {
-      const rows = [...(dishes ?? []).map(dishRow), ...(mine ?? []).map((p) => productRow(p))];
-      return { caption: '', rows };
+      const dishRows = sortPinned(dishes ?? [], pins ?? [], 'dish', (d) => d.id).map(dishRow);
+      const prodRows = [...(mine ?? [])]
+        .filter((p) => matchesFood({ id: p.id, per100: p.per100, source: p.source }, filters, ctx))
+        .sort((a, b) => Number(favSet.has(b.id)) - Number(favSet.has(a.id)))
+        .map((p) => productRow(p));
+      return { caption: '', rows: [...dishRows, ...prodRows] };
     }
-    const rows = (recipes ?? []).map((r): Row => {
+    const rows = sortPinned(recipes ?? [], pins ?? [], 'recipe', (r) => r.id).map((r): Row => {
       const item = recipeItem(r);
       const portion = scale(item.per100, r.portionGrams);
       return {
@@ -264,7 +323,7 @@ export default function FoodSearch() {
     });
     return { caption: '', rows };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, recent, local, off, fs, fsCfg, dishes, recipes, mine, query, meal, profile, pick]);
+  }, [tab, recent, local, off, fs, fsCfg, dishes, recipes, mine, query, meal, profile, pick, filters, collection, collected, favSet, eatenSet, pins]);
 
   const left = diary ? Math.round(diary.norm.kcal - diary.eaten.kcal) : 0;
   const missing = diary ? Math.round(diary.norm.protein - diary.eaten.protein) : 0;
@@ -272,6 +331,7 @@ export default function FoodSearch() {
   return (
     <Page
       gap={space.sm}
+      scrollRef={scrollRef}
       header={
         <Header
           title={undefined}
@@ -307,9 +367,29 @@ export default function FoodSearch() {
             style={styles.input}
           />
         </View>
+        <Pressable accessibilityRole="button" accessibilityLabel={filtersActive(filters) ? 'Фильтры включены' : 'Фильтры'} onPress={() => setFilterOpen(true)} style={[styles.scan, { backgroundColor: filtersActive(filters) ? colors.food : colors.surface }]}>
+          <FunnelIcon size={22} color={colors.ink} />
+        </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel="Сканировать штрихкод" onPress={() => router.push({ pathname: '/food/scan', params: { meal, date, pick: pick ? '1' : '' } })} style={styles.scan}>
           <BarcodeIcon size={22} color={colors.surface} />
         </Pressable>
+      </View>
+
+      <View style={{ flexDirection: 'row', gap: space.xs }}>
+        {(['protein', 'favorites'] as const).map((c) => (
+          <Chip
+            key={c}
+            label={COLLECTION_LABEL[c]}
+            selected={collection === c}
+            height={36}
+            onPress={() => {
+              dirty.current = true;
+              const next = collection === c ? null : c;
+              setCollection(next);
+              if (next) setTab('search');
+            }}
+          />
+        ))}
       </View>
 
       {diary && !pick ? (
@@ -326,7 +406,10 @@ export default function FoodSearch() {
       <SegmentedLight
         label="Источник"
         value={tab}
-        onChange={setTab}
+        onChange={(v) => {
+          dirty.current = true;
+          setTab(v);
+        }}
         options={[
           { value: 'recent', label: 'Недавние' },
           { value: 'search', label: 'Поиск' },
@@ -340,21 +423,25 @@ export default function FoodSearch() {
         </Text>
       ) : null}
 
-      <ListCard style={{ paddingHorizontal: space.sm }}>
+      <View onLayout={letters.onListLayout}>
+      <ListCard style={{ paddingHorizontal: space.sm, paddingRight: view.rows.length > 24 && !query.trim() ? 22 : space.sm }}>
         {view.rows.length === 0 ? (
           <Text variant="bodyS" color="muted" style={{ textAlign: 'center', padding: space.md }}>
             {tab === 'search' && query.trim() ? 'Ничего не нашлось. Добавь свой продукт ниже.' : 'Здесь пока ничего нет'}
           </Text>
         ) : (
           view.rows.map((r, i) => (
-            <Pressable key={r.key} accessibilityRole="button" accessibilityLabel={`${r.name}. ${r.meta}`} onPress={r.onPress} style={[styles.row, i < view.rows.length - 1 && styles.rowLine]}>
+            <Pressable key={r.key} accessibilityRole="button" accessibilityLabel={`${r.name}. ${r.meta}`} onLayout={(e) => letters.onRowLayout(i, e)} onPress={r.onPress} style={[styles.row, compact && { minHeight: 44, paddingVertical: 6 }, i < view.rows.length - 1 && styles.rowLine, letterAt && firstMatch(view.rows, letterAt) === i && { backgroundColor: colors.foodSoft }]}>
               <View style={{ flex: 1 }}>
-                <Text variant="bodySStrong" numberOfLines={2}>
+                <Text variant="bodySStrong" numberOfLines={compact ? 1 : 2}>
+                  {favSet.has(r.key) || (r.key.startsWith('dish-') && isPinned(pins ?? [], 'dish', r.key.slice(5))) || (r.key.startsWith('recipe-') && isPinned(pins ?? [], 'recipe', r.key.slice(7))) || ((tab === 'recipes') && isPinned(pins ?? [], 'recipe', r.key)) ? '★ ' : ''}
                   {r.name}
                 </Text>
+                {compact ? null : (
                 <Text variant="caption" color="muted" numberOfLines={2}>
                   {r.meta}
                 </Text>
+                )}
               </View>
               <Text variant="bodySStrong" style={{ fontFamily: 'Manrope_700Bold' }}>
                 {r.right}
@@ -366,6 +453,16 @@ export default function FoodSearch() {
           ))
         )}
       </ListCard>
+      {view.rows.length > 24 && !query.trim() ? (
+        <LetterIndex
+          letters={lettersOf(view.rows.map((r) => r.name))}
+          onPick={(l) => {
+            setLetterAt(l);
+            letters.jump(firstMatch(view.rows, l));
+          }}
+        />
+      ) : null}
+      </View>
 
       {tab === 'search' ? (
         <Text variant="caption" color="muted" style={{ paddingHorizontal: space.xxs }}>
@@ -391,6 +488,17 @@ export default function FoodSearch() {
           ))}
         </View>
       )}
+
+      <BottomSheet visible={filterOpen} onClose={() => setFilterOpen(false)} title="Фильтры">
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.xs }}>
+          <Chip label="Белок от 15 г" selected={filters.minProtein === 15} onPress={() => { dirty.current = true; setFilters((f) => ({ ...f, minProtein: f.minProtein === 15 ? undefined : 15 })); }} />
+          <Chip label="До 150 ккал" selected={filters.maxKcal === 150} onPress={() => { dirty.current = true; setFilters((f) => ({ ...f, maxKcal: f.maxKcal === 150 ? undefined : 150 })); }} />
+          <Chip label="Избранное" selected={!!filters.favoritesOnly} onPress={() => { dirty.current = true; setFilters((f) => ({ ...f, favoritesOnly: !f.favoritesOnly })); }} />
+          <Chip label="Только моё" selected={!!filters.mineOnly} onPress={() => { dirty.current = true; setFilters((f) => ({ ...f, mineOnly: !f.mineOnly })); }} />
+          <Chip label="Скрыть съеденное сегодня" selected={!!filters.hideEatenToday} onPress={() => { dirty.current = true; setFilters((f) => ({ ...f, hideEatenToday: !f.hideEatenToday })); }} />
+        </View>
+        <Chip label="Сбросить" selected={!filtersActive(filters)} onPress={() => { dirty.current = true; setFilters(EMPTY_FILTERS); }} />
+      </BottomSheet>
 
       <BottomSheet visible={mealSheet} onClose={() => setMealSheet(false)} title="Приём пищи">
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.xs }}>

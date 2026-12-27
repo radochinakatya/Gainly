@@ -1,6 +1,8 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { StarIcon } from 'phosphor-react-native';
+import { isPinned, pinIds, togglePin } from '../../features/nutrition/pins';
 import { buildExerciseData } from '../../features/workouts/data';
 import { e1rmLabel, formatSet, trackOf } from '../../features/workouts/lib/training';
 import { finishedWorkouts, getActivePlan, getExercise, logWorkingSet } from '../../features/workouts/repo';
@@ -14,7 +16,7 @@ import { Button } from '../../shared/ui/Button';
 import { EmptyState } from '../../shared/ui/Blocks/blocks';
 import { LineChart } from '../../shared/ui/Charts/charts';
 import { NumberInline } from '../../shared/ui/fields/NumberInline';
-import { StepButton, Segmented } from '../../shared/ui/controls/controls';
+import { RoundButton, StepButton, Segmented } from '../../shared/ui/controls/controls';
 import { Header, Page } from '../../shared/ui/Page/Page';
 import { Text } from '../../shared/ui/Text';
 import { useToast } from '../../shared/ui/Toast/Toast';
@@ -37,6 +39,7 @@ export default function ExerciseScreen() {
     const [ex, workouts, plan] = await Promise.all([getExercise(id), finishedWorkouts(), getActivePlan()]);
     return ex ? buildExerciseData(ex, workouts, plan) : null;
   }, [id]);
+  const { data: pins } = useQuery(pinIds);
   const [mode, setMode] = useState<'w' | 'r'>('w');
   const [log, setLog] = useState(false);
   const [weight, setWeight] = useState(0);
@@ -63,7 +66,15 @@ export default function ExerciseScreen() {
   };
 
   return (
-    <Page header={<Header title={ex.name} subtitle={MUSCLE_LABEL[ex.muscle].toLowerCase()} />}>
+    <Page
+      header={
+        <Header
+          title={ex.name}
+          subtitle={MUSCLE_LABEL[ex.muscle].toLowerCase()}
+          right={<RoundButton icon={StarIcon} label={isPinned(pins ?? [], 'exercise', ex.id) ? 'Открепить упражнение' : 'Закрепить упражнение'} color={isPinned(pins ?? [], 'exercise', ex.id) ? '#E0A100' : colors.ink} onPress={() => togglePin('exercise', ex.id)} />}
+        />
+      }
+    >
       {history.length === 0 ? (
         <EmptyState title="Истории пока нет" text="Выполни упражнение на тренировке или запиши рабочий подход вручную." action={<Button label="Записать подход" onPress={openLog} />} />
       ) : (

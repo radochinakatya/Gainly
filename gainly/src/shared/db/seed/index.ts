@@ -52,6 +52,9 @@ export function ensureCatalog(): Promise<void> {
     // Динамический импорт: 1.7 МБ JSON и 17 тысяч карточек не разбираются, пока открывается корневой экран.
     const store = await getStore();
     const total = await catalogLength();
+    const catalogHave = (await store.listIndex('products')).filter((r) => String(r.id).startsWith('cat-')).length;
+    // Пустой или резко урезанный каталог не должен помечать загрузку готовой и не должен трогать уже лежащие карточки.
+    if (total < 1000 || (catalogHave > 0 && total * 2 < catalogHave)) return;
     const have = new Set((await store.listIndex('products')).map((r) => r.id));
     pauseDbNotify();
     try {

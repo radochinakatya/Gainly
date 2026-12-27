@@ -7,6 +7,7 @@ import { PencilSimpleIcon, StarIcon } from 'phosphor-react-native';
 import { loadDiary } from '../../../features/nutrition/diary';
 import { scheduleFeelingPrompt } from '../../../features/nutrition/feeling';
 import { GramsInput, PortionChips } from '../../../features/nutrition/components/PortionChips';
+import { findDuplicateProducts, mergeProducts } from '../../../features/nutrition/mergeProducts';
 import { addEntry, entriesBetween, favoriteIds, getEntry, getProduct, productItem, toggleFavorite, updateEntry } from '../../../features/nutrition/repo';
 import { MEAL_LABEL, MEAL_LOWER, MEALS, mealByHour } from '../../../features/nutrition/types';
 import { useQuery } from '../../../shared/hooks/useQuery';
@@ -27,6 +28,7 @@ export default function ProductScreen() {
   const p = useLocalSearchParams<{ id: string; meal?: Meal; date?: string; grams?: string; replace?: string }>();
   const date = p.date ?? today();
   const { data: product } = useQuery(() => getProduct(p.id), [p.id]);
+  const { data: dupes } = useQuery(() => (product ? findDuplicateProducts(product) : Promise.resolve([])), [product?.id]);
   const { data: favs } = useQuery(favoriteIds);
   const { data: diary } = useQuery(() => loadDiary(date), [date]);
   const [grams, setGrams] = useState(p.grams ? Number(p.grams) : 100);
@@ -112,6 +114,23 @@ export default function ProductScreen() {
         <Text variant="bodyS" color="muted">
           {product.brand ? `«${product.brand}», ` : ''}на 100 {unit}: {Math.round(product.per100.kcal)} ккал, Б {formatNum(product.per100.protein)}, Ж {formatNum(product.per100.fat)}, У {formatNum(product.per100.carbs)}, клетчатка {formatNum(product.per100.fiber)}
         </Text>
+        {dupes?.[0] ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={async () => {
+              try {
+                await mergeProducts(product.id, dupes[0].id);
+                toast({ message: 'Дубль объединён', sub: dupes[0].name, tone: 'success' });
+              } catch (e) {
+                toast({ message: e instanceof Error ? e.message : 'Не получилось объединить продукты' });
+              }
+            }}
+          >
+            <Text variant="caption" color="muted">
+              Есть похожий продукт. Объединить с «{dupes[0].name}»
+            </Text>
+          </Pressable>
+        ) : null}
       </View>
 
       <View style={styles.card} accessibilityLabel="Количество">

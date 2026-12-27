@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { MacroEditor } from '../../../features/nutrition/components/MacroEditor';
 import { per100From, sameMacros } from '../../../features/nutrition/lib/macroEdit';
 import { GramsInput, PortionChips } from '../../../features/nutrition/components/PortionChips';
-import { getEntry, updateEntry } from '../../../features/nutrition/repo';
+import { getEntry, getProduct, getRecipe, updateEntry } from '../../../features/nutrition/repo';
 import { MEAL_LABEL, MEAL_LOWER, MEALS } from '../../../features/nutrition/types';
 import { useQuery } from '../../../shared/hooks/useQuery';
 import { addDays, relativeDay, today , timeOf } from '../../../shared/lib/dates';
@@ -22,6 +22,10 @@ import { Text } from '../../../shared/ui/Text';
 export default function EntryEdit() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: entry } = useQuery(() => getEntry(id), [id]);
+  const { data: source, loading: sourceLoading } = useQuery(async () => {
+    if (!entry) return undefined;
+    return (entry.kind === 'recipe' ? getRecipe(entry.refId) : getProduct(entry.refId)) ?? null;
+  }, [entry?.id, entry?.kind, entry?.refId]);
   const [gramsOv, setGrams] = useState<number | undefined>();
   const [mealOv, setMeal] = useState<Meal | undefined>();
   const [dateOv, setDate] = useState<string | undefined>();
@@ -60,6 +64,11 @@ export default function EntryEdit() {
           <Text variant="caption" color="muted">
             на 100 {unit}: {Math.round(entry.per100.kcal)} ккал, Б {formatNum(entry.per100.protein)} Ж {formatNum(entry.per100.fat)} У {formatNum(entry.per100.carbs)}
           </Text>
+          {!sourceLoading && source == null && entry ? (
+            <Text variant="caption" color="muted">
+              Этого продукта больше нет в базе, запись сохранена как была
+            </Text>
+          ) : null}
         </View>
         <Button label="Заменить" variant="secondary" size="sm" onPress={() => router.replace({ pathname: '/food/search', params: { meal, date, replace: entry.id } })} />
       </View>

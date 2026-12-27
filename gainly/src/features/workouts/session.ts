@@ -38,6 +38,8 @@ export type Session = {
   /** Сдвиг таймера на этом упражнении (±15 с): предлагаем «Запомнить». */
   delta: number;
   justSaved: boolean;
+  /** Длительность последнего отдыха: кнопка «Ещё раз» запускает тот же отсчёт. */
+  lastRestSec?: number;
   deload: boolean;
   /** Две тяжёлые тренировки подряд: прогрессию держим, пока человек не решит иначе. */
   holdBump: boolean;
@@ -61,6 +63,7 @@ type State = {
   nextExercise: () => Promise<void>;
   adjustRest: (sec: number) => void;
   skipRest: () => void;
+  restartRest: () => void;
   rememberRest: () => Promise<void>;
   applyDeload: () => void;
   releaseHold: () => void;
@@ -298,6 +301,7 @@ export const useSession = create<State>((set, get) => {
           exercises: st.exercises.map((e, k) => (k === st.exIdx ? { ...e, sets: e.sets.map((x, j) => (j === idx ? { ...x, done: true } : x)), skipped: false } : e)),
           done: [...st.done, { exerciseId: ex.exerciseId, weight: cur.weight, reps: cur.reps, doneAt: new Date().toISOString(), warmup: cur.warmup }],
           rest: auto ? { endsAt: Date.now() + restSec * 1000, kind: 'set', baseSec: restSec } : null,
+          lastRestSec: restSec,
           delta: 0,
           justSaved: false,
         };
@@ -354,6 +358,7 @@ export const useSession = create<State>((set, get) => {
           exercises: s.exercises.map((e, k) => (k === s.exIdx ? { ...e, skipped: true } : e)),
           exIdx: last ? s.exIdx : s.exIdx + 1,
           rest: last ? null : { endsAt: Date.now() + rest.between * 1000, kind: 'ex', baseSec: rest.between },
+          lastRestSec: last ? s.lastRestSec : rest.between,
           delta: 0,
           justSaved: false,
         };
@@ -370,6 +375,7 @@ export const useSession = create<State>((set, get) => {
         ...s,
         exIdx: Math.min(s.exIdx + 1, s.exercises.length - 1),
         rest: { endsAt: Date.now() + rest.between * 1000, kind: 'ex', baseSec: rest.between },
+        lastRestSec: rest.between,
         delta: 0,
         justSaved: false,
       }));
@@ -385,6 +391,14 @@ export const useSession = create<State>((set, get) => {
 
     skipRest() {
       update((s) => ({ ...s, rest: s.rest ? { ...s.rest, endsAt: Date.now() } : null }));
+    },
+
+    restartRest() {
+      update((s) => {
+        const sec = s.lastRestSec ?? s.rest?.baseSec;
+        if (!sec) return s;
+        return { ...s, rest: { endsAt: Date.now() + sec * 1000, kind: s.rest?.kind ?? 'set', baseSec: sec }, lastRestSec: sec };
+      });
     },
 
     async rememberRest() {

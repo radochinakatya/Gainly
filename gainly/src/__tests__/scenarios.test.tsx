@@ -271,6 +271,18 @@ describe('каталог FatSecret в поиске', () => {
     jest.restoreAllMocks();
   });
 
+  it('фильтр и подборка не перегружают экран: значок и две кнопки', async () => {
+    __state.params = { tab: 'search' };
+    await render(<FoodSearch />);
+    expect(await screen.findByLabelText('Фильтры')).toBeTruthy();
+    expect(screen.getByText('Белок')).toBeTruthy();
+    expect(screen.getByText('Избранное')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Фильтры'));
+    expect(await screen.findByText('Белок от 15 г')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Белок от 15 г'));
+    expect(screen.getByLabelText('Фильтры включены')).toBeTruthy();
+  });
+
   it('ошибка FatSecret не пугает пользователя, локальные результаты остаются', async () => {
     jest.spyOn(FatSecret, 'getKeys').mockResolvedValue({ clientId: 'id', clientSecret: 'secret' });
     jest.spyOn(FatSecret, 'searchFatSecret').mockRejectedValue(new FatSecret.FatSecretError('auth', 'FatSecret не принял ключи. Проверь Client ID и Client Secret'));

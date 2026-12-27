@@ -1,7 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
+import { StarIcon } from 'phosphor-react-native';
 import { ItemsEditor } from '../../../features/nutrition/components/ItemsEditor';
+import { isPinned, pinIds, togglePin } from '../../../features/nutrition/pins';
 import { pickFood, useDishDraft } from '../../../features/nutrition/picker';
 import { addDish, deleteDish, getDish, saveDish } from '../../../features/nutrition/repo';
 import { scheduleFeelingPrompt } from '../../../features/nutrition/feeling';
@@ -15,7 +17,7 @@ import type { DishItem, Meal } from '../../../shared/db/types';
 import { colors, radius, space } from '../../../shared/theme/tokens';
 import { Button } from '../../../shared/ui/Button';
 import { MacroNumbers } from '../../../shared/ui/Blocks/blocks';
-import { SegmentedLight, Switch } from '../../../shared/ui/controls/controls';
+import { RoundButton, SegmentedLight, Switch } from '../../../shared/ui/controls/controls';
 import { TextField } from '../../../shared/ui/fields/TextField';
 import { Header, Page } from '../../../shared/ui/Page/Page';
 import { Text } from '../../../shared/ui/Text';
@@ -36,6 +38,7 @@ export default function DishScreen() {
     if (isNew) useDishDraft.getState().set(null);
   }, [isNew]);
   const { data: dish } = useQuery(async () => (isNew ? undefined : getDish(p.id!)), [p.id]);
+  const { data: pins } = useQuery(pinIds);
 
   // Загруженное блюдо показываем сразу, а правки пользователя хранятся поверх.
   const [nameOv, setName] = useState<string | undefined>();
@@ -89,7 +92,12 @@ export default function DishScreen() {
 
   return (
     <Page
-      header={<Header title={adding ? 'Добавить блюдо' : isNew ? 'Новое блюдо' : 'Моё блюдо'} />}
+      header={
+        <Header
+          title={adding ? 'Добавить блюдо' : isNew ? 'Новое блюдо' : 'Моё блюдо'}
+          right={dish ? <RoundButton icon={StarIcon} label={isPinned(pins ?? [], 'dish', dish.id) ? 'Открепить блюдо' : 'Закрепить блюдо'} color={isPinned(pins ?? [], 'dish', dish.id) ? '#E0A100' : colors.ink} onPress={() => togglePin('dish', dish.id)} /> : undefined}
+        />
+      }
       bottom={adding ? <Button label={`Добавить в ${MEAL_LOWER[meal]}, ${Math.round(total.kcal)} ккал`} size="lg" fullWidth onPress={addToDiary} /> : <Button label="Сохранить блюдо" size="lg" fullWidth onPress={save} />}
     >
       {note ? (

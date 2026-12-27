@@ -410,6 +410,9 @@ describe('активная тренировка 4.6', () => {
     expect(screen.getByText('Запомнить')).toBeTruthy();
     await fireEvent.press(screen.getByText('Пропустить'));
     expect(screen.getByText('Отдых закончился')).toBeTruthy();
+    expect(screen.getByText('Ещё раз')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Ещё раз'));
+    expect(await screen.findByText('Отдых, следующий подход через')).toBeTruthy();
 
     await fireEvent.press(screen.getByText('Подход выполнен'));
     expect(await screen.findByText('Следующее упражнение')).toBeTruthy();
@@ -561,5 +564,14 @@ describe('профиль 5.3', () => {
     await render(<Settings />);
     await fireEvent.press(await screen.findByText('Обновление'));
     expect(router.push).toHaveBeenCalledWith('/settings/update');
+  });
+
+  it('из профиля открываются руководство и список изменений', async () => {
+    await seedUser();
+    await render(<Settings />);
+    await fireEvent.press(await screen.findByText('Как пользоваться'));
+    expect(router.push).toHaveBeenCalledWith('/settings/guide');
+    await fireEvent.press(screen.getByText('Что нового'));
+    expect(router.push).toHaveBeenCalledWith('/settings/changelog');
   });
 });

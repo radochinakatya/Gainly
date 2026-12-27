@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { dayShareText } from '../../features/share/shareText';
 import { ArrowCounterClockwiseIcon, ClipboardTextIcon, MagnifyingGlassIcon, SparkleIcon } from 'phosphor-react-native';
 import { WATER_ID } from '../../features/habits/lib/habits';
 import { addValue } from '../../features/habits/repo';
@@ -213,6 +214,14 @@ export default function Food() {
         >
           <Text variant="bodySStrong" color="muted">
             Скопировать день
+          </Text>
+        </Pressable>
+      ) : null}
+
+      {diary.eaten.kcal > 0 ? (
+        <Pressable accessibilityRole="button" onPress={() => void Share.share({ message: dayShareText(date, diary.eaten, diary.norm) })} style={styles.copy}>
+          <Text variant="bodySStrong" color="muted">
+            Поделиться итогом дня
           </Text>
         </Pressable>
       ) : null}

@@ -196,7 +196,7 @@ export default function ActiveWorkout() {
                 {!session.rest ? mmss(base) : resting ? mmss(left) : 'Готова'}
               </Text>
             </View>
-            {session.rest ? (
+            {session.rest && resting ? (
               <View style={{ gap: space.xs }}>
                 <View style={{ flexDirection: 'row', gap: space.xs }}>
                   <Pressable accessibilityRole="button" accessibilityLabel="Убрать 15 секунд" onPress={() => { act.adjustRest(-15); refresh(); }} style={styles.adj}>
@@ -212,6 +212,8 @@ export default function ActiveWorkout() {
                 </View>
                 <Button label="Пропустить" size="sm" fullWidth onPress={() => { act.skipRest(); refresh(); }} style={{ height: 44 }} />
               </View>
+            ) : session.lastRestSec ? (
+              <Button label="Ещё раз" size="sm" onPress={() => { act.restartRest(); refresh(); }} />
             ) : null}
           </View>
 

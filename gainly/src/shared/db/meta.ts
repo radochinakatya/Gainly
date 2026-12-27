@@ -28,6 +28,11 @@ export const META = {
   rest: 'rest',
   activeWorkout: 'activeWorkout',
   seeded: 'seeded',
+  lastSearch: 'lastSearch',
+  pins: 'pins',
+  lastSeenVersion: 'lastSeenVersion',
+  backupCheckpoint: 'backupCheckpoint',
+  lastRestSec: 'lastRestSec',
 } as const;
 
 export const getAppSettings = async (): Promise<AppSettings> => ({ ...DEFAULT_APP_SETTINGS, ...(await getMeta<Partial<AppSettings>>(META.app, {})) });

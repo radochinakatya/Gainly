@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View , ScrollView } from 'react-native';
 import { BarbellIcon, CheckIcon, FireIcon, ScalesIcon, TrendUpIcon, UserIcon } from 'phosphor-react-native';
 import { Image } from 'expo-image';
-import { buildAchievements, loadAchievements, loadBody, loadWeek, type Achievement } from '../../features/progress/data';
+import { buildAchievements, loadAchievements, loadBody, loadMonth, loadWeek, monthDiffers, type Achievement } from '../../features/progress/data';
 import { deletePhotos, listPhotos, restorePhoto, type StoredPhoto } from '../../features/progress/photos';
 import { planWeekIndex } from '../../features/workouts/lib/training';
 import { getActivePlan } from '../../features/workouts/repo';
@@ -63,6 +63,7 @@ export default function Progress() {
 
 function WeekTab() {
   const { data: s } = useQuery(() => loadWeek());
+  const { data: month } = useQuery(() => loadMonth());
   if (!s) return null;
   const maxK = Math.max(s.norm.kcal * 1.185, ...s.days.map((d) => d.kcal));
   const H = 128;
@@ -116,6 +117,12 @@ function WeekTab() {
         <Tile bg="waterSoft" ink="waterInk" label="Белок в норме" value={`${s.proteinDays} из ${Math.max(s.days.filter((d) => d.has && !d.isToday).length, s.proteinDays)} ${plural(Math.max(s.days.filter((d) => d.has && !d.isToday).length, 1), ['дня', 'дней', 'дней'])}`} sub={`норма ${s.norm.protein} г в день`} />
         <Tile bg="activitySoft" ink="activityInk" label="Шаги в день" value={s.stepsAvg ? formatNumber(s.stepsAvg) : '—'} sub={s.stepsAvg ? `${s.stepsDelta >= 0 ? '+' : '−'}${formatNumber(Math.abs(s.stepsDelta))} к прошлой неделе` : 'нет данных'} />
       </View>
+      {month && monthDiffers(s, month) ? (
+        <Text variant="caption" color="muted" style={{ paddingHorizontal: space.xxs }}>
+          За месяц: {month.inNorm} из {month.logged} {plural(month.logged || 1, ['дня', 'дней', 'дней'])} в норме, белок {month.proteinDays} {plural(month.proteinDays || 1, ['день', 'дня', 'дней'])}, тренировок {month.workoutsDone}
+          {month.stepsAvg ? `, шаги ${formatNumber(month.stepsAvg)}` : ''}
+        </Text>
+      ) : null}
     </>
   );
 }
