@@ -14,7 +14,7 @@ import { addEntry, productItem, saveDish, saveProduct, saveRecipe, toggleFavorit
 import { saveProfile } from '../profile/repo';
 import { loadMonth, monthDiffers, type WeekStats } from '../progress/data';
 import { dayShareText, workoutShareText } from '../share/shareText';
-import { CHANGELOG, changelogUntil, shouldShowChangelog } from '../update/docs';
+import { CHANGELOG, GUIDE, changelogUntil, shouldShowChangelog } from '../update/docs';
 import { useSession } from '../workouts/session';
 import { currentBackupCounts, markBackupCheckpoint, shouldRemindBackup } from './backupReminder';
 
@@ -117,11 +117,14 @@ describe('слияние дублей', () => {
 
 describe('changelog, месяц и шаринг', () => {
   it('список изменений режется по версии и не открывается на первой установке', () => {
+    expect(CHANGELOG).toContain('## 1.3.0');
     expect(changelogUntil(CHANGELOG, '1.3.0')).toContain('полоска с упражнением');
     expect(shouldShowChangelog({ current: '1.3.0', lastSeen: '', hasUserData: false })).toBe(false);
     expect(shouldShowChangelog({ current: '1.3.0', lastSeen: '', hasUserData: true })).toBe(true);
     expect(shouldShowChangelog({ current: '1.3.0', lastSeen: '1.3.0', hasUserData: true })).toBe(false);
     expect(shouldShowChangelog({ current: '1.4.0', lastSeen: '1.3.0', hasUserData: true })).toBe(true);
+    expect(GUIDE).toContain('## Питание');
+    expect(GUIDE).not.toMatch(/SQLite|META\.|completeSet/);
   });
 
   it('месяц начинается с первого числа', () => {

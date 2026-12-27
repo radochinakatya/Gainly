@@ -81,6 +81,9 @@
     ],
     "moduleNameMapper": {
       "\\.catalog$": "<rootDir>/src/features/nutrition/catalog/products.json"
+    },
+    "transform": {
+      "^.+\\.md$": "<rootDir>/jest.md-transformer.js"
     }
   },
   "expo": {
