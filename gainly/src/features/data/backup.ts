@@ -18,8 +18,7 @@ const SKIP_META = new Set<string>([META.activeWorkout, META.seeded, 'catalogSeed
 async function backupProducts(): Promise<Product[]> {
   const store = await getStore();
   const ids = (await store.listIndex('products')).filter((r) => r.source !== 'catalog').map((r) => r.id);
-  const rows = await Promise.all(ids.map((id) => store.get<Product>('products', id)));
-  return rows.filter((p): p is Product => !!p);
+  return store.getMany<Product>('products', ids);
 }
 
 export async function buildBackup(now = new Date()): Promise<Backup> {

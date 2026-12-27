@@ -40,7 +40,11 @@ const FALLBACK_HINT = ['Творог 5%', 'Йогурт греческий 2%', 
 
 export async function hintCandidates(): Promise<FoodItem[]> {
   const recent = (await recentItems(undefined, 20)).items;
-  const base = (await Promise.all(FALLBACK_HINT.map((n) => findProductByName(n)))).filter((p): p is NonNullable<typeof p> => !!p).map(productItem);
+  const base: FoodItem[] = [];
+  for (const name of FALLBACK_HINT) {
+    const p = await findProductByName(name);
+    if (p) base.push(productItem(p));
+  }
   return [...recent, ...base];
 }
 

@@ -124,11 +124,9 @@ export async function savePhotos(date: DayKey, uris: string[]) {
 
 export async function deletePhotos(ids: string[]) {
   const store = await getStore();
-  for (const id of ids) {
-    const row = await store.get<ProgressPhoto>('photos', id);
-    if (row) await removePhotoFile(row.data);
-    await store.remove('photos', id);
-  }
+  const rows = await store.getMany<ProgressPhoto>('photos', ids);
+  for (const row of rows) await removePhotoFile(row.data);
+  for (const id of ids) await store.remove('photos', id);
 }
 
 /** Возвращает удалённое фото на место (кнопка «Вернуть»). */

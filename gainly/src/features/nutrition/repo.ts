@@ -126,7 +126,7 @@ export async function customProducts() {
     s.query<Product>('products', { eq: { source: 'fatsecret' }, orderBy: 'name' }),
     favoriteIds(),
   ]);
-  const favProducts = (await Promise.all(favs.map((id) => s.get<Product>('products', id)))).filter((p): p is Product => !!p);
+  const favProducts = await s.getMany<Product>('products', favs);
   const seen = new Set<string>();
   return [...favProducts, ...custom, ...off, ...fsp].filter((p) => !seen.has(p.id) && !!seen.add(p.id));
 }

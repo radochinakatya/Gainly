@@ -114,6 +114,21 @@ describe.each([
     await s.putMany('foodEntries', Array.from({ length: 500 }, (_, i) => entry(`e${i}`, '2026-10-29', 'snack')));
     expect(await s.count('foodEntries')).toBe(500);
   });
+
+  it('параллельные чтения не теряют записи', async () => {
+    const docs = Array.from({ length: 80 }, (_, i) => entry(`e${i}`, '2026-10-29', 'snack'));
+    await s.putMany('foodEntries', docs);
+    const rows = await Promise.all(docs.map((d) => s.get('foodEntries', d.id)));
+    expect(rows.map((d) => d?.id)).toEqual(docs.map((d) => d.id));
+    const [listed, n, some] = await Promise.all([
+      s.query('foodEntries', { eq: { meal: 'snack' } }),
+      s.count('foodEntries'),
+      s.getMany('foodEntries', ['e0', 'missing', 'e79']),
+    ]);
+    expect(listed).toHaveLength(80);
+    expect(n).toBe(80);
+    expect(some.map((d) => d.id)).toEqual(['e0', 'e79']);
+  });
 });
 
 describe('SqliteStore: откат при ошибке', () => {

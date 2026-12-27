@@ -20,9 +20,27 @@ const indexValue = (table: TableName, col: string, rec: Record<string, unknown>)
   return norm(rec[col]) as string | number | null;
 };
 
+/** Одна очередь на соединение: на Android параллельные запросы к одному handle ломают expo-sqlite. */
+class SerialQueue {
+  private tail: Promise<void> = Promise.resolve();
+  run<T>(fn: () => Promise<T>): Promise<T> {
+    const result = this.tail.then(fn, fn);
+    this.tail = result.then(
+      () => undefined,
+      () => undefined,
+    );
+    return result;
+  }
+}
+
 /** SQLite-хранилище: id + индексные колонки + весь документ в JSON. */
 export class SqliteStore implements Store {
+  private readonly queue = new SerialQueue();
   private constructor(private readonly db: SQLite.SQLiteDatabase) {}
+
+  private enqueue<T>(fn: () => Promise<T>) {
+    return this.queue.run(fn);
+  }
 
   static async open(name = 'gainly.db'): Promise<SqliteStore> {
     await snapshotDatabase(name);
@@ -48,20 +66,28 @@ export class SqliteStore implements Store {
   }
 
   async put<T extends Doc>(table: TableName, doc: T) {
-    await this.insert(table, doc);
+    await this.enqueue(() => this.insert(table, doc));
   }
   async putMany<T extends Doc>(table: TableName, docs: T[]) {
-    await this.db.withTransactionAsync(async () => {
-      for (const d of docs) await this.insert(table, d);
-    });
+    await this.enqueue(() =>
+      this.db.withTransactionAsync(async () => {
+        for (const d of docs) await this.insert(table, d);
+      }),
+    );
   }
   async get<T extends Doc>(table: TableName, id: string) {
+    return this.enqueue(() => this.getUnlocked<T>(table, id));
+  }
+  private async getUnlocked<T extends Doc>(table: TableName, id: string) {
     const row = await this.db.getFirstAsync<Row>(`SELECT id, data FROM ${q(table)} WHERE id = ?`, [id]);
     return row ? parseDoc<T>(row.data) : undefined;
   }
   async getMany<T extends Doc>(table: TableName, ids: string[]) {
+    return this.enqueue(() => this.getManyUnlocked<T>(table, ids));
+  }
+  private async getManyUnlocked<T extends Doc>(table: TableName, ids: string[]) {
     if (!ids.length) return [];
-    // SQLite ограничивает число переменных; на Android параллельные getFirstAsync ещё и ломают поиск.
+    // SQLite ограничивает число переменных, поэтому читаем пачками.
     const found = new Map<string, T>();
     for (let i = 0; i < ids.length; i += 400) {
       const part = ids.slice(i, i + 400);
@@ -75,10 +101,13 @@ export class SqliteStore implements Store {
     return ids.map((id) => found.get(id)).filter((d): d is T => d != null);
   }
   async remove(table: TableName, id: string) {
-    await this.db.runAsync(`DELETE FROM ${q(table)} WHERE id = ?`, [id]);
+    await this.enqueue(() => this.db.runAsync(`DELETE FROM ${q(table)} WHERE id = ?`, [id]));
   }
 
   async query<T extends Doc>(table: TableName, query: Query = {}) {
+    return this.enqueue(() => this.queryUnlocked<T>(table, query));
+  }
+  private async queryUnlocked<T extends Doc>(table: TableName, query: Query = {}) {
     assertIndexed(table, query);
     const where: string[] = [];
     const args: (string | number)[] = [];
@@ -108,26 +137,34 @@ export class SqliteStore implements Store {
   }
 
   async count(table: TableName) {
-    const r = await this.db.getFirstAsync<{ n: number }>(`SELECT COUNT(*) AS n FROM ${q(table)}`);
-    return r?.n ?? 0;
+    return this.enqueue(async () => {
+      const r = await this.db.getFirstAsync<{ n: number }>(`SELECT COUNT(*) AS n FROM ${q(table)}`);
+      return r?.n ?? 0;
+    });
   }
   async listIndex(table: TableName) {
-    const cols = TABLES[table];
-    const sql = `SELECT id${cols.map((c) => `, ${q(c)}`).join('')} FROM ${q(table)}`;
-    return this.db.getAllAsync<IndexRow>(sql);
+    return this.enqueue(() => {
+      const cols = TABLES[table];
+      const sql = `SELECT id${cols.map((c) => `, ${q(c)}`).join('')} FROM ${q(table)}`;
+      return this.db.getAllAsync<IndexRow>(sql);
+    });
   }
   async dump() {
-    const out = {} as Record<TableName, Doc[]>;
-    for (const t of TABLE_NAMES) out[t] = await this.query(t);
-    return out;
+    return this.enqueue(async () => {
+      const out = {} as Record<TableName, Doc[]>;
+      for (const t of TABLE_NAMES) out[t] = await this.queryUnlocked(t);
+      return out;
+    });
   }
   async restore(data: Partial<Record<TableName, Doc[]>>) {
-    await this.db.withTransactionAsync(async () => {
-      for (const t of TABLE_NAMES) {
-        await this.db.runAsync(`DELETE FROM ${q(t)}`);
-        for (const d of data[t] ?? []) await this.insert(t, d);
-      }
-    });
+    await this.enqueue(() =>
+      this.db.withTransactionAsync(async () => {
+        for (const t of TABLE_NAMES) {
+          await this.db.runAsync(`DELETE FROM ${q(t)}`);
+          for (const d of data[t] ?? []) await this.insert(t, d);
+        }
+      }),
+    );
   }
 }
 

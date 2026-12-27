@@ -14,8 +14,8 @@ async function missing<T extends { id: string }>(
   table: TableName,
   docs: T[],
 ): Promise<T[]> {
-  const have = await Promise.all(docs.map((d) => store.get(table, d.id)));
-  return docs.filter((_, i) => !have[i]);
+  const have = new Set((await store.getMany(table, docs.map((d) => d.id))).map((d) => d.id));
+  return docs.filter((d) => !have.has(d.id));
 }
 
 /** Кладёт встроенные продукты и упражнения при первом запуске (повторно ничего не трогает). */
@@ -27,10 +27,14 @@ export async function ensureSeed(): Promise<void> {
     await store.putMany('products', await missing(store, 'products', BASE_PRODUCTS));
     await store.putMany('exercises', await missing(store, 'exercises', BASE_EXERCISES));
     if (seeded >= 1) {
+      const current = await store.getMany<Exercise>('exercises', BASE_EXERCISES.map((ex) => ex.id));
+      const byId = new Map(current.map((ex) => [ex.id, ex]));
+      const updates: Exercise[] = [];
       for (const ex of BASE_EXERCISES) {
-        const cur = await store.get<Exercise>('exercises', ex.id);
-        if (cur && !cur.track && ex.track) await store.put('exercises', { ...cur, track: ex.track });
+        const cur = byId.get(ex.id);
+        if (cur && !cur.track && ex.track) updates.push({ ...cur, track: ex.track });
       }
+      if (updates.length) await store.putMany('exercises', updates);
     }
     await setMeta('seeded', SEED_VERSION);
   }
