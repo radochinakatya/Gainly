@@ -59,6 +59,21 @@ export class SqliteStore implements Store {
     const row = await this.db.getFirstAsync<Row>(`SELECT id, data FROM ${q(table)} WHERE id = ?`, [id]);
     return row ? parseDoc<T>(row.data) : undefined;
   }
+  async getMany<T extends Doc>(table: TableName, ids: string[]) {
+    if (!ids.length) return [];
+    // SQLite ограничивает число переменных; на Android параллельные getFirstAsync ещё и ломают поиск.
+    const found = new Map<string, T>();
+    for (let i = 0; i < ids.length; i += 400) {
+      const part = ids.slice(i, i + 400);
+      const marks = part.map(() => '?').join(', ');
+      const rows = await this.db.getAllAsync<Row>(`SELECT id, data FROM ${q(table)} WHERE id IN (${marks})`, part);
+      for (const row of rows) {
+        const doc = parseDoc<T>(row.data);
+        if (doc) found.set(row.id, doc);
+      }
+    }
+    return ids.map((id) => found.get(id)).filter((d): d is T => d != null);
+  }
   async remove(table: TableName, id: string) {
     await this.db.runAsync(`DELETE FROM ${q(table)} WHERE id = ?`, [id]);
   }

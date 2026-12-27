@@ -58,6 +58,14 @@ export class MemoryStore implements Store {
     const d = this.t(table).get(id);
     return d ? (structuredClone(d) as T) : undefined;
   }
+  async getMany<T extends Doc>(table: TableName, ids: string[]) {
+    const out: T[] = [];
+    for (const id of ids) {
+      const d = this.t(table).get(id);
+      if (d) out.push(structuredClone(d) as T);
+    }
+    return out;
+  }
   async remove(table: TableName, id: string) {
     this.t(table).delete(id);
   }

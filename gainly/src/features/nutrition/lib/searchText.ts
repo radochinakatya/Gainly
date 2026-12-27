@@ -124,8 +124,8 @@ export function stemMatch(q: string, d: string): 0 | 1 | 2 | 3 {
   if (min >= 4 && common === min) return 2; // «малин» и «малинов»
   if (min >= 5 && common >= min - 1 && common >= 4) return 1; // «яблок» и «яблоч»
   if (q.length >= 5 && d.length >= 5 && oneTypo(q, d)) return 1; // опечатка
-  // запрос ещё печатается: «малин» → «малины», «творо» → «творог»
-  if (q.length >= 3 && d.startsWith(q)) return 2;
+  // запрос ещё печатается: «тв» → «творог», «малин» → «малины», «творо» → «творог»
+  if (q.length >= 2 && d.startsWith(q)) return 2;
   return 0;
 }
 

@@ -245,6 +245,16 @@ describe('каталог FatSecret в поиске', () => {
     search.mockRestore();
   });
 
+  it('уточнение запроса меняет список продуктов', async () => {
+    __state.params = { tab: 'search' };
+    await render(<FoodSearch />);
+    await fireEvent.changeText(await screen.findByLabelText('Поиск продукта'), 'творог');
+    await waitFor(() => expect(screen.getByText('Творог 9%')).toBeTruthy());
+    await fireEvent.changeText(screen.getByLabelText('Поиск продукта'), 'творог 5');
+    await waitFor(() => expect(screen.queryByText('Творог 9%')).toBeNull());
+    expect(screen.getByText('Творог 5%')).toBeTruthy();
+  });
+
   it('с ключами результаты появляются с пометкой источника, выбор сохраняет продукт и открывает его', async () => {
     jest.spyOn(FatSecret, 'getKeys').mockResolvedValue({ clientId: 'id', clientSecret: 'secret' });
     jest.spyOn(FatSecret, 'searchFatSecret').mockResolvedValue([hit]);

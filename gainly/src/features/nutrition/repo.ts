@@ -70,9 +70,7 @@ async function productIndex(): Promise<ProductIndex[]> {
 }
 
 async function productsByIds(ids: string[]): Promise<Product[]> {
-  const store = await getStore();
-  const rows = await Promise.all(ids.map((id) => store.get<Product>('products', id)));
-  return rows.filter((p): p is Product => !!p);
+  return (await getStore()).getMany<Product>('products', ids);
 }
 
 /** Первые карточки по алфавиту: пустой поиск не разбирает весь каталог. */

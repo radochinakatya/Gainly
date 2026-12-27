@@ -30,6 +30,10 @@ describe('встроенный каталог продуктов', () => {
     expect(await getMeta<number>('catalogSeeded', 0)).toBe(2);
     for (const q of ['teos греческий', 'аютинский', 'табрис'])
       expect((await searchProducts(q)).length).toBeGreaterThan(0);
+    const cottage = await searchProducts('творог');
+    const cottage5 = await searchProducts('творог 5');
+    expect(cottage.length).toBeGreaterThan(cottage5.length);
+    expect(cottage5[0]?.name).toMatch(/5/);
     await ensureSeed();
     await ensureCatalog();
   });

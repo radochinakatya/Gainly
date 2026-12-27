@@ -43,6 +43,9 @@ describe.each([
   it('put / get / replace / remove', async () => {
     await s.put('foodEntries', entry('a', '2026-10-29', 'lunch'));
     expect(await s.get('foodEntries', 'a')).toMatchObject({ id: 'a', name: 'Творог «a» "5%"' });
+    await s.put('foodEntries', entry('b', '2026-10-29', 'lunch'));
+    expect((await s.getMany('foodEntries', ['b', 'missing', 'a'])).map((d) => d.id)).toEqual(['b', 'a']);
+    await s.remove('foodEntries', 'b');
     await s.put('foodEntries', entry('a', '2026-10-29', 'dinner', { grams: 250 }));
     expect(await s.get('foodEntries', 'a')).toMatchObject({ meal: 'dinner', grams: 250 });
     expect(await s.count('foodEntries')).toBe(1);

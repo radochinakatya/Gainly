@@ -37,6 +37,8 @@ export interface Store {
   put<T extends Doc>(table: TableName, doc: T): Promise<void>;
   putMany<T extends Doc>(table: TableName, docs: T[]): Promise<void>;
   get<T extends Doc>(table: TableName, id: string): Promise<T | undefined>;
+  /** Несколько документов одним запросом, в том же порядке, что и ids. Нет записи — пропускаем. */
+  getMany<T extends Doc>(table: TableName, ids: string[]): Promise<T[]>;
   remove(table: TableName, id: string): Promise<void>;
   query<T extends Doc>(table: TableName, q?: Query): Promise<T[]>;
   count(table: TableName): Promise<number>;
@@ -102,6 +104,7 @@ export class ReactiveStore implements Store {
   put<T extends Doc>(t: TableName, d: T) { if (t === 'products') productsStamp++; return this.done(this.inner.put(t, d), t === 'products'); }
   putMany<T extends Doc>(t: TableName, d: T[]) { if (t === 'products') productsStamp++; return this.done(this.inner.putMany(t, d), t === 'products'); }
   get<T extends Doc>(t: TableName, id: string) { return this.inner.get<T>(t, id); }
+  getMany<T extends Doc>(t: TableName, ids: string[]) { return this.inner.getMany<T>(t, ids); }
   remove(t: TableName, id: string) { if (t === 'products') productsStamp++; return this.done(this.inner.remove(t, id), t === 'products'); }
   query<T extends Doc>(t: TableName, q?: Query) { return this.inner.query<T>(t, q); }
   count(t: TableName) { return this.inner.count(t); }
